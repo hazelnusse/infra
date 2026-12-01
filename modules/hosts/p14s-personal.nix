@@ -17,7 +17,7 @@
         networking.hostName = "p14s-personal";
 
         # Host-local rather than in packageSets.pc, because `pc` also feeds
-        # the work laptop's homeProfile -- and there a Nix-installed Chrome
+        # the work laptop's workLaptop profile -- and there a Nix-installed Chrome
         # must not shadow the Puppet-provisioned /usr/bin/google-chrome,
         # which is the only build the corporate endpoint security checks
         # recognise (see docs/non-nixos.md). This host has no such

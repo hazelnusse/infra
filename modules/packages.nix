@@ -22,7 +22,7 @@
         work = lib.mkOption {
           type = lib.types.listOf lib.types.package;
           default = [ ];
-          description = "Packages only installed on the Ubuntu work laptop's homeProfile.";
+          description = "Packages only installed in the work laptop's workLaptop profile.";
         };
       };
     }

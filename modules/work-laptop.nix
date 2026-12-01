@@ -7,8 +7,8 @@
       ...
     }:
     {
-      packages.homeProfile = pkgs.buildEnv {
-        name = "home-profile";
+      packages.workLaptop = pkgs.buildEnv {
+        name = "work-laptop";
         paths =
           (lib.subtractLists [
             config.packages.zsh

@@ -40,7 +40,7 @@
           # (which runs it without nixGL, so its GL init fails when launched
           # from the GNOME shell) rather than replacing it -- two entries in
           # the app grid, but no filename collision when buildEnv assembles
-          # homeProfile.
+          # workLaptop.
           (pkgs.makeDesktopItem {
             name = "alacritty-nixgl";
             desktopName = "Alacritty (nixGL)";

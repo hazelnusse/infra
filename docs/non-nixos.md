@@ -1,13 +1,14 @@
 # Non-NixOS deployment
 
-`packages.homeProfile` (`modules/home-profile.nix`) bundles every wrapped
-program and CLI tool from `packageSets.base` + `packageSets.pc` into a
-single installable — the same wrapped `git`/`tmux`/`starship`/`zsh`/`nixvim`
-binaries as any NixOS host, with zero `$HOME` or username assumptions. This
-applies to any machine where Nix runs as an add-on package manager rather
-than as the OS itself — the motivating case is the corporate-managed
-Ubuntu 24.04 laptop, with a different login username and no root-level
-takeover of the machine, but nothing here is Ubuntu-specific.
+`packages.workLaptop` (`modules/work-laptop.nix`) bundles every wrapped
+program and CLI tool from `packageSets.base` + `packageSets.pc` +
+`packageSets.work` into a single installable — the same wrapped
+`git`/`tmux`/`starship`/`zsh`/`nixvim` binaries as any NixOS host, with zero
+`$HOME` or username assumptions. This applies to any machine where Nix runs
+as an add-on package manager rather than as the OS itself — the motivating
+case is the corporate-managed Ubuntu 24.04 work laptop, with a different
+login username and no root-level takeover of the machine, but nothing here
+is Ubuntu-specific.
 
 ## Prerequisite: installing Nix itself
 
@@ -23,21 +24,19 @@ actual machine, not assumed here.
 ## Installing the profile
 
 ```
-nix profile install github:hazelnusse/infra#homeProfile
+nix profile add github:hazelnusse/infra#workLaptop
 ```
-
-Deliberately an _unlocked_ flake reference (no pinned revision) — `nix
-profile upgrade` only works against packages installed this way.
 
 ## Upgrading
 
-```
-nix profile upgrade --all
-```
+Run `update` once the wrapped `zsh` (below) is your shell. When it detects
+it's not on NixOS (no `/etc/NIXOS`), it builds `workLaptop` from GitHub's
+`main`, then removes the profile's `workLaptop` entry and adds the new
+build. `update <ref>` does the same from a branch, tag, or commit, so a PR
+can be tried before merging; a later plain `update` goes back to `main`.
 
-or just run `update` once the wrapped `zsh` (below) is your shell — its
-`update` function runs this automatically when it detects it's not on
-NixOS (checks for `/etc/NIXOS`).
+The entry is replaced rather than upgraded with `nix profile upgrade`,
+which would keep following whatever ref it was first installed from.
 
 ## Using the wrapped zsh as your login shell
 
@@ -99,7 +98,7 @@ Mono` specifically — that's the monospace-flagged variant GUI font
 
 ## Chrome comes from the OS, not from Nix
 
-**Deliberately absent from `homeProfile`.** On a corporate-managed machine the
+**Deliberately absent from `workLaptop`.** On a corporate-managed machine the
 endpoint security tooling only recognises the Chrome build the company
 provisions itself; a Nix-installed `google-chrome` is invisible to those
 checks, so it must not shadow the provisioned one on `$PATH`. This is why
@@ -126,9 +125,8 @@ nix profile install --impure --profile ~/.nix-profile-nixgl github:nix-community
 (`--impure` is required — it inspects the live system's driver files
 at build time, so this can't be folded into this repo's otherwise-pure
 flake outputs. It also goes in its own separate profile rather than
-`homeProfile`'s, so a plain `nix profile upgrade --all` — what `update`
-runs — never has to deal with an impure package mixed into an
-otherwise-reproducible profile.) This installs a `nixGL` binary that
+alongside `workLaptop`, so `update` never has to deal with an impure
+package mixed into an otherwise-reproducible profile.) This installs a `nixGL` binary that
 auto-detects the right driver; `alacritty-nixgl`
 (`modules/alacritty-nixgl.nix`, in `packageSets.work`) is a launcher
 that runs the wrapped alacritty through it, and the `zsh-work` wrapper
@@ -171,5 +169,5 @@ An absolute path through `~/.nix-profile/bin` rather than the bare name,
 since a `$PATH` that happens to include the Nix profile isn't something
 a session service's environment can be relied on to have. This means the
 launcher must actually be installed before the key resolves: merge the
-change, then run `update` (`nix profile upgrade --all` — the profile is
-installed from `github:hazelnusse/infra`, not a local checkout).
+change, then run `update` (it installs from `github:hazelnusse/infra`, not
+a local checkout).

@@ -75,7 +75,7 @@ let
 
         # Generic completion directories, scanned in addition to whatever's
         # baked into the wrapper below -- covers the NixOS system profile
-        # and the non-NixOS `nix profile install` homeProfile, so any
+        # and the non-NixOS `nix profile` workLaptop entry, so any
         # package that ships its own completions (not just bazel) gets
         # picked up automatically. Missing directories are silently
         # skipped by zsh.
@@ -101,13 +101,20 @@ let
 
         eval "$(starship init zsh)"
 
-        # NixOS hosts rebuild the system; everywhere else (e.g. the Ubuntu
-        # home profile) just upgrades the user's own Nix profile. An
-        # optional argument builds straight from a GitHub ref (a branch,
-        # tag, or commit) instead of this checkout, so a PR can be tried
-        # before merging without touching this repo's working tree --
-        # `update` with no argument reverts to whatever's checked out here,
-        # or to GitHub's main on hosts without a checkout.
+        # NixOS hosts rebuild the system; everywhere else (the work
+        # laptop) replaces the workLaptop entry in the user's Nix profile.
+        # An optional argument builds straight from a GitHub ref (a
+        # branch, tag, or commit) instead of this checkout, so a PR can be
+        # tried before merging without touching this repo's working tree
+        # -- `update` with no argument reverts to whatever's checked out
+        # here, or to GitHub's main on hosts without a checkout (always,
+        # for the work laptop).
+        #
+        # The entry is removed and re-added rather than upgraded in place:
+        # `nix profile upgrade` keeps following whatever ref the entry was
+        # first installed from, and adding a second entry for a new ref
+        # collides with the first on every file. Building first means a
+        # broken ref leaves the existing entry untouched.
         update() {
           if [ -f /etc/NIXOS ]; then
             local flake="$HOME/repos/infra"
@@ -117,10 +124,11 @@ let
               flake="github:hazelnusse/infra/main"
             fi
             sudo nixos-rebuild switch --flake "$flake"
-          elif [ -n "''${1:-}" ]; then
-            nix profile install "github:hazelnusse/infra/$1#homeProfile"
           else
-            nix profile upgrade --all
+            local installable="github:hazelnusse/infra/''${1:-main}#workLaptop"
+            nix build "$installable" --no-link \
+              && nix profile remove workLaptop \
+              && nix profile add "$installable"
           fi
         }
 
@@ -165,7 +173,7 @@ in
 
         # OpenGL apps built by Nix don't find this non-NixOS box's GPU
         # driver on their own -- see docs/non-nixos.md. nixGL lives in
-        # its own profile, not homeProfile's, since its build is
+        # its own profile, not workLaptop's, since its build is
         # inherently impure (inspects this machine's live GPU driver).
         #
         # The nixGL indirection itself lives in the `alacritty-nixgl`

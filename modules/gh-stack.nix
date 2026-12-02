@@ -1,4 +1,4 @@
-{ withSystem, ... }:
+{ moduleWithSystem, ... }:
 {
   perSystem =
     { config, pkgs, ... }:
@@ -11,14 +11,12 @@
       packageSets.pc = [ config.packages.gh-stack ];
     };
 
-  flake.modules.nixos.pc =
-    { pkgs, ... }:
-    let
-      ghStack = withSystem pkgs.stdenv.hostPlatform.system (psArgs: psArgs.config.packages.gh-stack);
-    in
+  flake.modules.nixos.pc = moduleWithSystem (
+    { config }:
     {
       systemd.user.tmpfiles.rules = [
-        "L+ %h/.local/share/gh/extensions/gh-stack - - - - ${ghStack}/bin"
+        "L+ %h/.local/share/gh/extensions/gh-stack - - - - ${config.packages.gh-stack}/bin"
       ];
-    };
+    }
+  );
 }

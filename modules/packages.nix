@@ -1,7 +1,7 @@
 {
   lib,
   flake-parts-lib,
-  withSystem,
+  moduleWithSystem,
   ...
 }:
 {
@@ -92,20 +92,18 @@
       };
 
     flake.modules.nixos = {
-      base =
-        { pkgs, ... }:
+      base = moduleWithSystem (
+        { config }:
         {
-          environment.systemPackages = withSystem pkgs.stdenv.hostPlatform.system (
-            psArgs: psArgs.config.packageSets.base
-          );
-        };
-      pc =
-        { pkgs, ... }:
+          environment.systemPackages = config.packageSets.base;
+        }
+      );
+      pc = moduleWithSystem (
+        { config }:
         {
-          environment.systemPackages = withSystem pkgs.stdenv.hostPlatform.system (
-            psArgs: psArgs.config.packageSets.pc
-          );
-        };
+          environment.systemPackages = config.packageSets.pc;
+        }
+      );
     };
   };
 }

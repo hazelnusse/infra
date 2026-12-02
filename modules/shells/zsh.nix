@@ -1,10 +1,7 @@
-{ withSystem, config, ... }:
+top@{ moduleWithSystem, ... }:
 {
-  flake.modules.nixos.pc =
-    { pkgs, ... }:
-    let
-      wrappedZsh = withSystem pkgs.stdenv.hostPlatform.system (psArgs: psArgs.config.packages.zsh);
-    in
+  flake.modules.nixos.pc = moduleWithSystem (
+    { config }:
     {
       # Point programs.zsh at the wrapped package too, not just the login
       # shell -- otherwise this module's own environment.systemPackages
@@ -13,8 +10,9 @@
       # systemPackages list ordering, not anything deterministic.
       programs.zsh = {
         enable = true;
-        package = wrappedZsh;
+        package = config.packages.zsh;
       };
-      users.users.${config.username}.shell = wrappedZsh;
-    };
+      users.users.${top.config.username}.shell = config.packages.zsh;
+    }
+  );
 }

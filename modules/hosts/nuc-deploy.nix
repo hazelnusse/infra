@@ -11,17 +11,22 @@
       # --ask-elevate-password. --use-substitutes has nuc fetch missing
       # paths from the binary cache itself instead of receiving them
       # from this host over wifi, which is far slower.
+      # A GitHub ref is fetched with --refresh: Nix otherwise reuses the
+      # commit it resolved for that ref for up to tarball-ttl (an hour by
+      # default).
       packages.deploy-nuc = pkgs.writeShellApplication {
         name = "deploy-nuc";
         runtimeInputs = [ pkgs.nixos-rebuild ];
         text = ''
           target="''${1:-luke@192.168.50.61}"
           flake="$HOME/repos/infra"
+          refresh=()
           if [ -n "''${2:-}" ]; then
             flake="github:hazelnusse/infra/$2"
+            refresh=(--refresh)
           fi
           nixos-rebuild switch --flake "$flake#nuc" --target-host "$target" \
-            --elevate=sudo --ask-elevate-password --use-substitutes
+            --elevate=sudo --ask-elevate-password --use-substitutes "''${refresh[@]}"
         '';
       };
     };

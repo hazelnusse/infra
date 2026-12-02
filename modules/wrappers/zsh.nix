@@ -115,18 +115,24 @@ let
         # first installed from, and adding a second entry for a new ref
         # collides with the first on every file. Building first means a
         # broken ref leaves the existing entry untouched.
+        #
+        # GitHub refs are fetched with --refresh: Nix otherwise reuses the
+        # commit it resolved for a ref for up to tarball-ttl (an hour by
+        # default), so a just-merged change could be silently skipped.
         update() {
           if [ -f /etc/NIXOS ]; then
             local flake="$HOME/repos/infra"
+            local -a refresh=()
             if [ -n "''${1:-}" ]; then
               flake="github:hazelnusse/infra/$1"
             elif [ ! -f "$flake/flake.nix" ]; then
               flake="github:hazelnusse/infra/main"
             fi
-            sudo nixos-rebuild switch --flake "$flake"
+            [[ $flake == github:* ]] && refresh=(--refresh)
+            sudo nixos-rebuild switch --flake "$flake" "''${refresh[@]}"
           else
             local installable="github:hazelnusse/infra/''${1:-main}#workLaptop"
-            nix build "$installable" --no-link \
+            nix build "$installable" --no-link --refresh \
               && nix profile remove workLaptop \
               && nix profile add "$installable"
           fi

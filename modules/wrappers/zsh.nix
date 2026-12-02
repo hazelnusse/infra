@@ -1,4 +1,11 @@
+{ config, lib, ... }:
 let
+  deployFunctions = lib.concatMapStrings (host: ''
+    deploy-${host}() {
+      nix run "$HOME/repos/infra#deploy-${host}" -- "$@"
+    }
+  '') (lib.attrNames config.deploy);
+
   common =
     { pkgs, lib, ... }:
     let
@@ -138,16 +145,8 @@ let
           fi
         }
 
-        # Thin wrappers around the deploy-pi4/deploy-nuc packages
-        # (modules/hosts/pi4-deploy.nix, modules/hosts/nuc-deploy.nix),
-        # which build a host's system from this repo (or, given a second
-        # argument, straight from a GitHub ref) and deploy it over SSH.
-        deploy-pi4() {
-          nix run "$HOME/repos/infra#deploy-pi4" -- "$@"
-        }
-        deploy-nuc() {
-          nix run "$HOME/repos/infra#deploy-nuc" -- "$@"
-        }
+        # Thin wrappers around the deploy-<host> packages (modules/deploy.nix).
+        ${deployFunctions}
       '';
     };
 in

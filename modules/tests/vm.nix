@@ -16,9 +16,7 @@
         name = "base-x86-efi-pc-boot";
         nodes.machine = {
           imports = [
-            config.flake.modules.nixos.base
-            config.flake.modules.nixos.x86-efi
-            config.flake.modules.nixos.pc
+            config.flake.modules.nixos.workstation
           ];
           system.stateVersion = "26.05";
         };

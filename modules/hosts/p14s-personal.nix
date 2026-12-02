@@ -5,20 +5,13 @@
       { pkgs, ... }:
       {
         imports = [
-          config.flake.modules.nixos.base
-          config.flake.modules.nixos.x86-efi
-          config.flake.modules.nixos.pc
+          config.flake.modules.nixos.workstation
           config.flake.modules.nixos.laptop-power
         ];
 
         networking.hostName = "p14s-personal";
 
         hardware.facter.reportPath = ./p14s-facter.json;
-
-        # nixos-facter would otherwise start dhcpcd on every detected
-        # interface alongside NetworkManager; two DHCP clients on one link
-        # give duplicate default routes and crash dhcpcd on link teardown.
-        hardware.facter.detected.dhcp.enable = false;
 
         environment.systemPackages = [ pkgs.google-chrome ];
 

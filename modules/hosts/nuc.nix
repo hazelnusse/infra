@@ -3,21 +3,13 @@
   configurations.nixos.nuc = {
     module = {
       imports = [
-        config.flake.modules.nixos.base
-        config.flake.modules.nixos.pc
-        config.flake.modules.nixos.x86-efi
-        config.flake.modules.nixos.x86-microcode-intel
+        config.flake.modules.nixos.workstation
         inputs.nixos-hardware.nixosModules.common-cpu-intel
         inputs.nixos-hardware.nixosModules.common-gpu-intel
         inputs.nixos-hardware.nixosModules.common-pc-ssd
       ];
 
       networking.hostName = "nuc";
-
-      # nixos-facter would otherwise start dhcpcd on every detected
-      # interface alongside NetworkManager; two DHCP clients on one link
-      # give duplicate default routes and crash dhcpcd on link teardown.
-      hardware.facter.detected.dhcp.enable = false;
 
       system.stateVersion = "26.05";
 

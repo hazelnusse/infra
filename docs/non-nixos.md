@@ -1,8 +1,10 @@
 # Non-NixOS deployment
 
-`packages.workLaptop` (`modules/work-laptop.nix`) bundles every wrapped
-program and CLI tool from `packageSets.base` + `packageSets.pc` +
-`packageSets.work` into a single installable — the same wrapped
+`packages.workLaptop` (`modules/work-laptop.nix`) bundles every package in
+`packageSets.workLaptop` into a single installable. That set is explicit:
+it shares the portable lists in `modules/packages.nix` with `base` and
+`pc`, but nothing added to `base` or `pc` reaches it unless also added to
+`workLaptop`. It ships the same wrapped
 `git`/`tmux`/`starship`/`zsh`/`nixvim` binaries as any NixOS host, with zero
 `$HOME` or username assumptions. This applies to any machine where Nix runs
 as an add-on package manager rather than as the OS itself — the motivating
@@ -101,10 +103,9 @@ Mono` specifically — that's the monospace-flagged variant GUI font
 **Deliberately absent from `workLaptop`.** On a corporate-managed machine the
 endpoint security tooling only recognises the Chrome build the company
 provisions itself; a Nix-installed `google-chrome` is invisible to those
-checks, so it must not shadow the provisioned one on `$PATH`. This is why
-`google-chrome` sits in `modules/hosts/p14s-personal.nix` rather than in
-`packageSets.pc` — `pc` feeds both that NixOS host and this profile, and only
-this profile has the constraint. `zsh-work` still sets `BROWSER=google-chrome`
+checks, so it must not shadow the provisioned one on `$PATH`, and it is
+never added to `packageSets.workLaptop` (p14s-personal installs it
+host-locally). `zsh-work` still sets `BROWSER=google-chrome`
 — an unqualified name, resolved through `$PATH`, so it now picks up the OS copy
 with no change needed.
 
@@ -128,7 +129,7 @@ flake outputs. It also goes in its own separate profile rather than
 alongside `workLaptop`, so `update` never has to deal with an impure
 package mixed into an otherwise-reproducible profile.) This installs a `nixGL` binary that
 auto-detects the right driver; `alacritty-nixgl`
-(`modules/alacritty-nixgl.nix`, in `packageSets.work`) is a launcher
+(`modules/alacritty-nixgl.nix`, in `packageSets.workLaptop`) is a launcher
 that runs the wrapped alacritty through it, and the `zsh-work` wrapper
 (`modules/wrappers/zsh.nix`) redefines `alacritty` to reach that
 launcher — no need to type `nixGL alacritty` by hand.

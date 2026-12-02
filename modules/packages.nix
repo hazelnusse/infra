@@ -19,10 +19,10 @@
           default = [ ];
           description = "Additional packages installed on desktop/GUI hosts.";
         };
-        work = lib.mkOption {
+        workLaptop = lib.mkOption {
           type = lib.types.listOf lib.types.package;
           default = [ ];
-          description = "Packages only installed in the work laptop's workLaptop profile.";
+          description = "Complete contents of the non-NixOS workLaptop profile; nothing is inherited from base or pc.";
         };
       };
     }
@@ -34,61 +34,69 @@
       {
         nixpkgs.config.allowUnfreePackages = [
           "claude-code"
-          # Only reached via p14s-personal's own systemPackages, not
-          # packageSets.pc -- see the comment there. Still needed here
-          # because every nixosConfiguration reuses this perSystem `pkgs`
-          # (modules/nixpkgs.nix), rather than instantiating its own.
+          # Only reached via p14s-personal's own systemPackages. Still
+          # needed here because every nixosConfiguration reuses this
+          # perSystem `pkgs` (modules/nixpkgs.nix), rather than
+          # instantiating its own.
           "google-chrome"
         ];
 
-        packageSets = {
-          base = with pkgs; [
-            config.packages.git
-            config.packages.ssh
-            config.packages.starship
-            config.packages.tmux
-            curl
-            dmidecode
-            eza
-            fd
-            htop
-            ripgrep
-            sops
-            ssh-to-age
-            tree
-            unzip
-            usbutils
-          ];
-          pc = with pkgs; [
-            config.packages.alacritty
-            config.packages.nixvim
-            config.packages.zsh
-            bazelisk
-            bitwarden-desktop
-            clang
-            claude-code
-            claude-monitor
-            firefox
-            gh
-            gnome-tweaks
-            gnumake
-            ledger-live-desktop
-            nerd-fonts.jetbrains-mono
-            noto-fonts-color-emoji
-            noto-fonts-monochrome-emoji
-            pinta
-            telegram-desktop
-            wget
-            xclip
-          ];
-          work = with pkgs; [
-            config.packages.alacritty-nixgl
-            config.packages.zsh-work
-            azure-cli
-            jira-cli-go
-            wireguard-tools
-          ];
-        };
+        packageSets =
+          let
+            portableBase = with pkgs; [
+              config.packages.git
+              config.packages.starship
+              config.packages.tmux
+              curl
+              dmidecode
+              eza
+              fd
+              htop
+              ripgrep
+              sops
+              ssh-to-age
+              tree
+              unzip
+              usbutils
+            ];
+            portablePc = with pkgs; [
+              config.packages.nixvim
+              bazelisk
+              bitwarden-desktop
+              clang
+              claude-code
+              claude-monitor
+              firefox
+              gh
+              gnome-tweaks
+              gnumake
+              ledger-live-desktop
+              nerd-fonts.jetbrains-mono
+              noto-fonts-color-emoji
+              noto-fonts-monochrome-emoji
+              pinta
+              telegram-desktop
+              wget
+              xclip
+            ];
+          in
+          {
+            base = portableBase ++ [ config.packages.ssh ];
+            pc = portablePc ++ [
+              config.packages.alacritty
+              config.packages.zsh
+            ];
+            workLaptop =
+              portableBase
+              ++ portablePc
+              ++ (with pkgs; [
+                config.packages.alacritty-nixgl
+                config.packages.zsh-work
+                azure-cli
+                jira-cli-go
+                wireguard-tools
+              ]);
+          };
       };
 
     flake.modules.nixos = {

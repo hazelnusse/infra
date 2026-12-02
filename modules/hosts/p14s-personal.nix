@@ -20,12 +20,6 @@
         # give duplicate default routes and crash dhcpcd on link teardown.
         hardware.facter.detected.dhcp.enable = false;
 
-        # Host-local rather than in packageSets.pc, because `pc` also feeds
-        # the work laptop's workLaptop profile -- and there a Nix-installed Chrome
-        # must not shadow the Puppet-provisioned /usr/bin/google-chrome,
-        # which is the only build the corporate endpoint security checks
-        # recognise (see docs/non-nixos.md). This host has no such
-        # constraint, so it keeps getting Chrome from nixpkgs.
         environment.systemPackages = [ pkgs.google-chrome ];
 
         # Lets this host build aarch64-linux derivations (emulated via

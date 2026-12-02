@@ -9,6 +9,7 @@
       '';
 
       packageSets.pc = [ config.packages.gh-stack ];
+      packageSets.workLaptop = [ config.packages.gh-stack ];
     };
 
   flake.modules.nixos.pc = moduleWithSystem (

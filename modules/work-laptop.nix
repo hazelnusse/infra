@@ -1,21 +1,10 @@
 {
   perSystem =
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
+    { config, pkgs, ... }:
     {
       packages.workLaptop = pkgs.buildEnv {
         name = "work-laptop";
-        paths =
-          (lib.subtractLists [
-            config.packages.zsh
-            config.packages.ssh
-            config.packages.alacritty
-          ] (config.packageSets.base ++ config.packageSets.pc))
-          ++ config.packageSets.work;
+        paths = config.packageSets.workLaptop;
       };
     };
 }

@@ -2,19 +2,23 @@
 {
   configurations.nixos.p14s-personal = {
     module =
-      { modulesPath, pkgs, ... }:
+      { pkgs, ... }:
       {
         imports = [
           config.flake.modules.nixos.base
           config.flake.modules.nixos.x86-efi
           config.flake.modules.nixos.pc
-          config.flake.modules.nixos.x86-microcode-amd
-          config.flake.modules.nixos.x86-amd-pstate
           config.flake.modules.nixos.laptop-power
-          (modulesPath + "/installer/scan/not-detected.nix")
         ];
 
         networking.hostName = "p14s-personal";
+
+        hardware.facter.reportPath = ./p14s-facter.json;
+
+        # nixos-facter would otherwise start dhcpcd on every detected
+        # interface alongside NetworkManager; two DHCP clients on one link
+        # give duplicate default routes and crash dhcpcd on link teardown.
+        hardware.facter.detected.dhcp.enable = false;
 
         # Host-local rather than in packageSets.pc, because `pc` also feeds
         # the work laptop's workLaptop profile -- and there a Nix-installed Chrome
@@ -42,16 +46,6 @@
         system.stateVersion = "26.05"; # Did you read the comment?
 
         # Below here originally came from /etc/nixos/hardware-configuration.nix
-        # TODO: investigate https://github.com/nix-community/nixos-facter or https://github.com/NixOS/nixos-hardware/
-        boot.initrd.availableKernelModules = [
-          "nvme"
-          "xhci_pci"
-          "thunderbolt"
-          "usb_storage"
-          "sd_mod"
-        ];
-        boot.kernelModules = [ "kvm-amd" ];
-
         fileSystems."/" = {
           device = "/dev/mapper/luks-250d5aab-75f6-4fa7-8621-e835482322ea";
           fsType = "ext4";

@@ -9,8 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # Lets the cache step delete superseded main caches.
-      actions: write
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
@@ -18,28 +16,8 @@ jobs:
           extra_nix_config: |
             accept-flake-config = true
             system-features = nixos-test benchmark big-parallel kvm
-      - uses: nix-community/cache-nix-action@v7
+      - uses: cachix/cachix-action@v18
         with:
-          # Hash the whole tree (e.g. .github/**), not just *.nix/flake.lock,
-          # since .nix files can reference non-.nix content (facter.json,
-          # sops secrets files) whose changes must also bust the cache.
-          # hashFiles() matches dotfiles by default (@actions/glob's
-          # excludeHiddenFiles defaults to false) -- only .git is excluded.
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('**', '!.git/**') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          gc-max-store-size-linux: 9G
-          # Only main saves, and keeps just its newest cache: each save is
-          # ~6 GB, so PR saves would crowd out main's cache, and a PR can
-          # only restore its own caches or main's anyway.
-          save: ${{ github.ref == 'refs/heads/main' }}
-          purge: ${{ github.ref == 'refs/heads/main' }}
-          purge-prefixes: nix-${{ runner.os }}-
-          purge-created: 0
-          purge-primary-key: never
+          name: hazelnusse
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - run: nix flake check
-      # Root everything nix flake check just built so the post-job garbage
-      # collection (below) doesn't sweep it before the cache is saved --
-      # nix flake check itself leaves no lasting GC root. See
-      # modules/save-from-gc.nix.
-      - if: github.ref == 'refs/heads/main'
-        run: nix build .#saveFromGC

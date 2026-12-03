@@ -45,11 +45,10 @@ automatically via `cachix/install-nix-action`'s `enable_kvm: true` default
 
 ## Caching
 
-CI caches the Nix store via `nix-community/cache-nix-action`, keyed on a
-hash of the whole tree (except `.git`). The cache is capped below
-GitHub's 10GB repo-wide limit and garbage-collected before each save; a
-new cache is only saved when that hash actually changes, so a re-run or
-a docs-only commit reuses the existing cache exactly rather than saving
-a redundant duplicate. GitHub Actions caches are immutable once saved
-under a given key — restores fall back to the most recently created
-cache with a matching `nix-<os>-` prefix when there's no exact hit.
+CI reads from and pushes to the public Cachix cache `hazelnusse` via
+`cachix/cachix-action`. Store paths are substituted on demand, next to
+cache.nixos.org, and after each run the paths it built are pushed;
+anything already on cache.nixos.org is skipped, so the cache holds only
+what this repo builds (host toplevels, VM tests, wrappers). Pushing needs
+the `CACHIX_AUTH_TOKEN` repo secret; runs without it, such as PRs from
+forks, still read from the cache.

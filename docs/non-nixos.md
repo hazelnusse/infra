@@ -23,6 +23,33 @@ EDR/endpoint software that reacts to a new system daemon, disk
 encryption/mount restrictions — that have to be checked against the
 actual machine, not assumed here.
 
+## Using the CI binary cache
+
+CI builds `workLaptop` and pushes it to the public Cachix cache
+`hazelnusse`. NixOS hosts trust that cache through `base`; here it takes
+two lines of Nix config:
+
+```
+extra-substituters = https://hazelnusse.cachix.org
+extra-trusted-public-keys = hazelnusse.cachix.org-1:23tF/zbz44/qx0jLyNnhKMuXeFEI9lbaOy5ajbTh2vs=
+```
+
+Where they go depends on how Nix was installed. Check with
+`systemctl status nix-daemon`:
+
+- **Multi-user (a `nix-daemon` is running):** the daemon does the
+  downloading and ignores substituters and keys from untrusted users,
+  so `~/.config/nix/nix.conf` has no effect ("ignoring untrusted
+  substituter"). Append the lines to `/etc/nix/nix.conf` (or
+  `/etc/nix/nix.custom.conf` if Determinate Systems' installer manages
+  the former), which needs root, then
+  `sudo systemctl restart nix-daemon`.
+- **Single-user (no daemon):** Nix runs as you, so
+  `~/.config/nix/nix.conf` works and needs no root.
+
+Without this, everything still works, but `update` builds this repo's
+own packages locally instead of downloading them.
+
 ## Installing the profile
 
 ```

@@ -5,8 +5,17 @@ on:
   pull_request:
 
 jobs:
-  flake-check:
-    runs-on: ubuntu-latest
+  check:
+    name: flake-check (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     steps:
@@ -21,3 +30,14 @@ jobs:
           name: hazelnusse
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - run: nix flake check
+
+  # The ruleset requires this one name, so it stays the same as platforms
+  # are added. Runs even when a platform failed: a skipped required check
+  # would count as passing.
+  flake-check:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: test "${{ needs.check.result }}" = success

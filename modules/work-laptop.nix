@@ -6,13 +6,18 @@
       pkgs,
       ...
     }:
+    let
+      x86_64 = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
+    in
     {
-      packages.workLaptop = pkgs.buildEnv {
-        name = "work-laptop";
-        paths = config.packageSets.workLaptop;
+      packages = lib.optionalAttrs x86_64 {
+        workLaptop = pkgs.buildEnv {
+          name = "work-laptop";
+          paths = config.packageSets.workLaptop;
+        };
       };
-      checks = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
-        workLaptop = config.packages.workLaptop;
+      checks = lib.optionalAttrs x86_64 {
+        inherit (config.packages) workLaptop;
       };
     };
 }

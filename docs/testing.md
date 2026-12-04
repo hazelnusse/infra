@@ -52,3 +52,14 @@ anything already on cache.nixos.org is skipped, so the cache holds only
 what this repo builds (host toplevels, VM tests, wrappers). Pushing needs
 the `CACHIX_AUTH_TOKEN` repo secret; runs without it, such as PRs from
 forks, still read from the cache.
+
+`nix flake check` only runs the checks for the platform it runs on, so
+CI runs it once per platform: `flake-check (x86_64-linux)` on an x86_64
+runner and `flake-check (aarch64-linux)` on GitHub's arm64 runner. A
+final `flake-check` job, the one the ruleset requires, fails unless
+every platform passed, so adding a platform needs no ruleset change.
+The arm64 run builds the pi4 system, so `deploy-pi4` downloads it from
+the cache instead of building it under qemu emulation. The VM tests
+are defined only for x86_64-linux: GitHub's arm64 runners have no KVM,
+and under software emulation they time out. `workLaptop` is x86_64-only
+too, since the laptop is.

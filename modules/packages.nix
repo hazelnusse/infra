@@ -62,7 +62,6 @@
             portablePc = with pkgs; [
               config.packages.nixvim
               bazelisk
-              bitwarden-desktop
               clang
               claude-code
               claude-monitor
@@ -70,12 +69,10 @@
               gh
               gnome-tweaks
               gnumake
-              ledger-live-desktop
               nerd-fonts.jetbrains-mono
               noto-fonts-color-emoji
               noto-fonts-monochrome-emoji
               pinta
-              telegram-desktop
               wget
               xclip
             ];
@@ -85,6 +82,8 @@
             pc = portablePc ++ [
               config.packages.alacritty
               config.packages.zsh
+              pkgs.ledger-live-desktop
+              pkgs.telegram-desktop
             ];
             workLaptop =
               portableBase

@@ -24,6 +24,9 @@
       configAfter = ''
         set -g focus-events on
         set -as terminal-features "alacritty:clipboard:ccolour:cstyle:focus:hyperlinks:title"
+        bind c new-window -c "#{pane_current_path}"
+        bind '"' split-window -v -c "#{pane_current_path}"
+        bind % split-window -h -c "#{pane_current_path}"
       '';
       # zsh-vi-mode reads this to skip its cursor-shape codes. Must be
       # set here, not in the zsh wrapper's env -- tmux panes don't

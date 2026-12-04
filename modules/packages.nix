@@ -48,6 +48,7 @@
               config.packages.starship
               config.packages.tmux
               curl
+              difftastic
               dmidecode
               eza
               fd

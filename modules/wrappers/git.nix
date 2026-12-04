@@ -16,5 +16,9 @@
           dlog = "${difft} log -p --ext-diff";
         };
       };
+      configFile.content = ''
+        [include]
+        	path = ~/.config/git/local
+      '';
     };
 }

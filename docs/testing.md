@@ -31,6 +31,27 @@ debug a failing test.
   `systemctl is-system-running --wait` succeeds (no failed units, GNOME
   included). New group combinations get their own check here as new hosts
   are added.
+- `pihole-dns` — starts the `base` + `pihole` module groups in a
+  systemd-nspawn container (`containers.machine` rather than
+  `nodes.machine`) and asserts `pi.hole` resolves through pihole-FTL.
+  Containers share the host kernel and need no KVM, so this one also runs
+  on the aarch64 runner, the platform pi4 runs pihole on.
+
+## Container tests
+
+Container tests need the Nix daemon to allow builds with a range of
+UIDs (the `uid-range` system feature). The `pc` module group sets this
+up on p14s-personal and nuc (`modules/nix/container-tests.nix`) and CI
+sets it in `extra_nix_config`. Elsewhere, add to the daemon's `nix.conf`:
+
+```
+auto-allocate-uids = true
+extra-experimental-features = auto-allocate-uids cgroups
+extra-system-features = uid-range
+```
+
+Without it, `nix flake check` refuses to build `pihole-dns` with a
+missing system feature error.
 
 ## KVM acceleration
 
@@ -61,5 +82,5 @@ every platform passed, so adding a platform needs no ruleset change.
 The arm64 run builds the pi4 system, so `deploy-pi4` downloads it from
 the cache instead of building it under qemu emulation. The VM tests
 are defined only for x86_64-linux: GitHub's arm64 runners have no KVM,
-and under software emulation they time out. `workLaptop` is x86_64-only
-too, since the laptop is.
+and under software emulation they time out; container tests run on
+both. `workLaptop` is x86_64-only too, since the laptop is.

@@ -24,7 +24,9 @@ jobs:
         with:
           extra_nix_config: |
             accept-flake-config = true
-            system-features = nixos-test benchmark big-parallel kvm
+            auto-allocate-uids = true
+            extra-experimental-features = auto-allocate-uids cgroups
+            system-features = nixos-test benchmark big-parallel kvm uid-range
       - uses: cachix/cachix-action@v18
         with:
           name: hazelnusse

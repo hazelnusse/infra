@@ -44,28 +44,26 @@
         packageSets =
           let
             portableBase = with pkgs; [
-              config.packages.git
-              config.packages.starship
               config.packages.tmux
               curl
-              difftastic
-              dmidecode
-              eza
               fd
               htop
               ripgrep
-              sops
-              ssh-to-age
               tree
               unzip
               usbutils
             ];
             portablePc = with pkgs; [
+              config.packages.git
               config.packages.nixvim
+              config.packages.starship
               bazelisk
               clang
               claude-code
               claude-monitor
+              difftastic
+              dmidecode
+              eza
               firefox
               gh
               gnome-tweaks
@@ -74,6 +72,8 @@
               noto-fonts-color-emoji
               noto-fonts-monochrome-emoji
               pinta
+              sops
+              ssh-to-age
               wget
               xclip
             ];

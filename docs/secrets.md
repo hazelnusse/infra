@@ -44,11 +44,12 @@ per secret.
 
 ## Adding a new host
 
-A host's age public key is derived from its SSH host key, run once the host
-is installed and reachable:
+A host's age public key is derived from its SSH host key. Once the host is
+installed and reachable, run this from a machine that has `ssh-to-age`
+(any pc host), not on the new host itself:
 
 ```
-ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
+ssh-keyscan -t ed25519 <hostname> | ssh-to-age
 ```
 
 Add a new `&<hostname>` key entry and a new `creation_rules` block to

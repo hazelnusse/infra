@@ -1,9 +1,15 @@
 keys:
   - &luke age1qc8w75ljva8v0rsre6ytkej8vy3esftpttn8vy502queseky45lsr6e5pz
   - &pi4 age1fllrns2hnh3nk28ckrsn39ra8nne8fax7yrya0ghr6xwu3hveyyqcczqux
+  - &librem age1e727r0j35fy62vdlzm79tltanhy20dp6st82vqhv50q96n5f6dmsa63g5t
 creation_rules:
   - path_regex: secrets/pi4\.yaml$
     key_groups:
       - age:
           - *luke
           - *pi4
+  - path_regex: secrets/librem\.yaml$
+    key_groups:
+      - age:
+          - *luke
+          - *librem

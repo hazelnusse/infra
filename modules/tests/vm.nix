@@ -26,6 +26,22 @@
             machine.succeed("systemctl is-system-running --wait")
           '';
         };
+        base-server-boot = pkgs.testers.runNixOSTest {
+          name = "base-server-boot";
+          nodes.machine = {
+            imports = [
+              config.flake.modules.nixos.base
+              config.flake.modules.nixos.server
+            ];
+            system.stateVersion = "26.11";
+          };
+          testScript = ''
+            machine.wait_for_unit("multi-user.target")
+            machine.wait_for_unit("sshd.service")
+            machine.succeed("systemctl is-system-running --wait")
+            machine.succeed("timedatectl show -p Timezone --value | grep -qx America/Los_Angeles")
+          '';
+        };
       };
     };
 }

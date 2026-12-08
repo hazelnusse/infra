@@ -49,6 +49,8 @@
       # any change, independent of readOnly.
       environment.etc."pihole/pihole.toml".mode = lib.mkForce "600";
 
+      systemd.services.pihole-ftl-setup.serviceConfig.RemainAfterExit = true;
+
       # Upstream's pihole-ftl-setup script only signals FTL to reload
       # gravity.db in the "database doesn't exist yet" branch -- the
       # normal "refresh gravity on every boot" path at the end (`pihole

@@ -1,6 +1,17 @@
 {
   flake.modules.nixos.pihole =
-    { lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      allowlist = pkgs.writeText "pihole-allowlist" ''
+        aic-common.lgthinq.com
+        common.iot.aic.lgthinq.com
+      '';
+    in
     {
       services.pihole-ftl = {
         enable = true;
@@ -26,6 +37,11 @@
             url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts";
             description = "Steven Black's unified adlist";
           }
+          {
+            url = "file:///etc/pihole/allowlist.txt";
+            type = "allow";
+            description = "Local allowlist (LG ThinQ onboarding)";
+          }
         ];
       };
 
@@ -40,6 +56,38 @@
       # this alone was also sufficient to block the API from persisting
       # any change, independent of readOnly.
       environment.etc."pihole/pihole.toml".mode = lib.mkForce "600";
+
+      environment.etc."pihole/allowlist.txt".source = allowlist;
+
+      systemd.services.pihole-ftl-setup.restartTriggers = [ allowlist ];
+      systemd.services.pihole-ftl-setup.serviceConfig.RemainAfterExit = true;
+
+      # Upstream's setup only adds services.pihole-ftl.lists entries to
+      # gravity.db and never removes them, so a list dropped from (or
+      # whose URL changed in) the config would otherwise stay in use.
+      # Delete every list not configured here before setup runs; its own
+      # `pihole -g` then rebuilds gravity from exactly these lists. This
+      # also removes any list added through the web admin.
+      systemd.services.pihole-ftl-setup.serviceConfig.ExecStartPre =
+        let
+          cfg = config.services.pihole-ftl;
+          sqlString = s: "'${lib.replaceStrings [ "'" ] [ "''" ] s}'";
+          typeId = type: if type == "allow" then "1" else "0";
+          configured = lib.concatMapStringsSep ", " (
+            list: "(${sqlString list.url}, ${typeId list.type})"
+          ) cfg.lists;
+          pruneLists = pkgs.writeShellScript "prune-pihole-lists" ''
+            set -euo pipefail
+            db=${lib.escapeShellArg cfg.settings.files.gravity}
+            [ -f "$db" ] || exit 0
+            ${lib.getExe pkgs.sqlite} "$db" ${lib.escapeShellArg ''
+              DELETE FROM adlist
+              WHERE (address, type) NOT IN (VALUES ${configured})
+              RETURNING 'Removed list: ' || address;
+            ''}
+          '';
+        in
+        [ "${pruneLists}" ];
 
       # Upstream's pihole-ftl-setup script only signals FTL to reload
       # gravity.db in the "database doesn't exist yet" branch -- the

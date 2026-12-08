@@ -19,6 +19,18 @@
           authorizedKeys = config.authorizedKeys;
         };
       };
+      clevis = {
+        enable = true;
+        useTang = true;
+        devices.cryptroot.secretFile = "/etc/secrets/initrd/cryptroot.jwe";
+      };
+      systemd.services.cryptsetup-clevis-cryptroot.preStart = ''
+        for _ in $(seq 60); do
+          curl -sf --max-time 5 -o /dev/null http://192.168.50.234:7654/adv && exit 0
+          sleep 5
+        done
+        exit 0
+      '';
     };
   };
 }

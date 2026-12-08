@@ -24,15 +24,85 @@ cable brings back the console.
 
 ## Unlocking after a reboot
 
-The initrd brings up wired DHCP and an SSH server on port 2222. That server
-uses its own host key, separate from the main system's. Unlock with:
+The disk unlocks on its own whenever `pi4` is reachable on the LAN.
+
+LUKS has two keyslots:
+
+- slot 0: the passphrase
+- slot 1: a random key
+
+The random key is stored only as `/etc/secrets/initrd/cryptroot.jwe`, encrypted
+against the Tang server on `pi4` (`modules/tang.nix`). That file is not in this
+repo. The bootloader copies it into the initrd secrets in `/boot`.
+
+At boot the initrd:
+
+1. Gets DHCP.
+2. Waits up to about 5 minutes for Tang to answer, since `pi4` boots slower
+   after a power cut.
+3. Runs `clevis decrypt` to recover the key.
+
+If Tang never answers, the passphrase prompt appears instead.
+
+The initrd also runs an SSH server on port 2222, with its own host key separate
+from the main system's. To unlock manually:
 
 ```
-ssh -p 2222 root@192.168.50.42 systemd-tty-ask-password-agent
+ssh -t -p 2222 root@192.168.50.42 \
+  systemd-tty-ask-password-agent
 ```
 
-Enter the LUKS passphrase. Boot then continues and the normal SSH server
-comes up on port 22.
+Enter the LUKS passphrase. `-t` matters: without a TTY the passphrase echoes
+and there is no prompt. Boot then continues and the normal SSH server comes
+up on port 22. After a manual unlock the system shows `degraded`, because the
+initrd's failed `cryptsetup-clevis-cryptroot` carries over. Clear it with
+`systemctl reset-failed`. If Tang is down, the prompt only appears once the
+5-minute wait is over.
+
+### Binding (or re-binding) to Tang
+
+Do this after replacing `pi4` or losing its SD card, since Tang's keys live in
+`/var/lib/private/tang` and are not backed up. Do it in steps, not one pasted
+block.
+
+1. Get the Tang signing key thumbprint. Run this from `librem`, because Tang
+   only answers the LAN, so `tang-show-keys` on `pi4` itself hangs:
+
+   ```
+   clevis encrypt tang \
+     '{"url":"http://192.168.50.234:7654"}' \
+     </dev/null >/dev/null
+   ```
+
+   It prints the thumbprint and asks you to trust it. Compare it against the
+   file names in `/var/lib/private/tang/` on `pi4`.
+
+2. On `librem`, with `clevis` and `openssl` on `PATH`, write a new key and
+   bind it (`<thp>` is the signing key thumbprint):
+
+   ```
+   umask 077
+   openssl rand -base64 48 | tr -d '\n' > /run/cryptroot.key
+   clevis encrypt tang \
+     '{"url":"http://192.168.50.234:7654","thp":"<thp>"}' \
+     < /run/cryptroot.key > /etc/secrets/initrd/cryptroot.jwe
+   clevis decrypt < /etc/secrets/initrd/cryptroot.jwe \
+     | cmp - /run/cryptroot.key
+   ```
+
+3. Add the key to LUKS. It asks for the passphrase. When re-binding, first
+   remove the old slot with `cryptsetup luksKillSlot <dev> 1`.
+
+   ```
+   cryptsetup luksAddKey \
+     /dev/disk/by-partlabel/disk-main-root /run/cryptroot.key
+   ```
+
+4. Remove the key file with `shred -u /run/cryptroot.key`, then redeploy so
+   the bootloader repacks the initrd secrets.
+
+The binding stops a stolen `librem` (or its NVMe) from unlocking. It does not
+help if `pi4` is taken along with it.
 
 ## Fresh install
 

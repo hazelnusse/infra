@@ -5,6 +5,7 @@
       imports = [
         config.flake.modules.nixos.base
         config.flake.modules.nixos.pihole
+        config.flake.modules.nixos.tang
         inputs.nixos-hardware.nixosModules.raspberry-pi-4
       ];
 

@@ -26,6 +26,14 @@
             url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts";
             description = "Steven Black's unified adlist";
           }
+          {
+            url = "file://${pkgs.writeText "pihole-allowlist" ''
+              aic-common.lgthinq.com
+              common.iot.aic.lgthinq.com
+            ''}";
+            type = "allow";
+            description = "Local allowlist (LG ThinQ onboarding)";
+          }
         ];
       };
 

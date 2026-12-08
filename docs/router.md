@@ -27,6 +27,7 @@ restoring the `.CFG` file.
 ## DHCP (`LAN → DHCP Server`)
 
 - Manually Assigned IP: `pi4` (MAC `DC:A6:32:21:6F:04`) → `192.168.50.234`
+- Manually Assigned IP: `librem` (MAC `00:E3:43:0E:59:F3`) → `192.168.50.42`
 - Manually Assigned IP: `p14s-personal` wifi (MAC `DC:56:7B:80:67:2D`) →
   `192.168.50.239`
 - Manually Assigned IP: `p14s-personal` wired (MAC `18:3D:2D:86:66:76`) →

@@ -49,6 +49,8 @@
           p14s-personal-wifi.user = "luke";
           nuc.hostname = "192.168.50.61";
           nuc.user = "luke";
+          librem.hostname = "192.168.50.42";
+          librem.user = "root";
         };
       };
     };

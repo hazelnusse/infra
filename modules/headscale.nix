@@ -1,6 +1,6 @@
 {
   flake.modules.nixos.headscale =
-    { config, ... }:
+    { config, lib, ... }:
     let
       port = 8085;
       inherit (config.homelab) domain;
@@ -15,7 +15,7 @@
             magic_dns = true;
             base_domain = "tail.${domain}";
             override_local_dns = true;
-            nameservers.global = [
+            nameservers.global = lib.mkDefault [
               "9.9.9.9"
               "1.1.1.1"
             ];

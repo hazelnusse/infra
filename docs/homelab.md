@@ -13,16 +13,55 @@ framework is `modules/homelab.nix`, and librem's settings are in
     contact address `LEGO_EMAIL`. The address stays in sops so it isn't
     published in this repo.
   - `LEGO_DNS_PROPAGATION_WAIT=60s` turns off lego's own propagation checks.
-    The router's DNS Director would answer them from Pi-hole's cache.
+    The router's DNS Director would answer them from AdGuard's cache.
   - The `acme-renew-dlpeterson.com` timer renews the certificate.
 - **Routing.** Caddy has one virtual host per service, each a `reverse_proxy` to
   `127.0.0.1:<port>`. It also serves `home.dlpeterson.com`, an index page
   generated from the list of services.
-- **Names.** On the LAN, Pi-hole on `pi4` resolves every `homelab.hostNames`
-  entry to `librem` (`modules/hosts/pi4-homelab-dns.nix` reads them from
-  librem's configuration). Deploy `pi4` whenever a service is added or
-  removed. Only public services also have a public DNS record (see
-  `docs/dns.md`). The apex, `www` and mail records are untouched.
+- **Names.** On the LAN, AdGuard Home on `pi4` rewrites every private
+  homelab name (`homelab.privateHostNames`) to `librem`
+  (`modules/hosts/pi4-adguardhome.nix` reads them from librem's
+  configuration). Deploy `pi4` whenever a service is added or removed.
+  Public services (`id.`, `hs.`) are left to public DNS (see `docs/dns.md`),
+  so they resolve the same at home, on the tailnet and away; at home they
+  reach librem through the router's NAT loopback. The apex, `www` and mail
+  records are untouched.
+
+## DNS and ad blocking (`pi4`)
+
+AdGuard Home (`modules/adguardhome.nix`) answers DNS for the LAN and the
+tailnet.
+
+- **Declarative only.** `mutableSettings = false`: every start overwrites
+  the live config with the Nix one. Changes made in the web UI last until
+  the next restart, so make them in the repo instead.
+- **Upstreams:** Quad9 and Cloudflare over DNS-over-HTTPS, found through
+  plain `9.9.9.9` / `1.1.1.1` (`bootstrap_dns`).
+- **Blocking:** Steven Black's unified hosts, the AdGuard DNS filter and
+  HaGeZi's Pro list (the latter two via AdGuard's HostlistsRegistry).
+  Allowlist entries are
+  `user_rules` (`@@||domain^`), currently LG ThinQ onboarding.
+- **Web UI:** `http://192.168.50.234` (LAN) or pi4's tailnet address, user
+  `admin`. The password is in Bitwarden; sops holds only its bcrypt hash
+  (`adguard-admin-password-hash` in `secrets/pi4.yaml`), which replaces a
+  placeholder in the config at service start. To change it:
+
+  ```
+  hash=$(nix shell nixpkgs#apacheHttpd -c \
+    htpasswd -nBC 10 admin | cut -d: -f2)
+  sops set secrets/pi4.yaml \
+    '["adguard-admin-password-hash"]' "\"$hash\""
+  unset hash
+  ```
+
+  Then deploy `pi4`.
+
+- **Query log** is kept 24 h and statistics 7 days, to limit SD card writes.
+- **Firewall:** DNS (53) and the UI (80) are open only on `end0` (LAN),
+  `tailscale0` and `wg0` (WireGuard clients).
+- **Checking it:** `systemctl status adguardhome`, `journalctl -u
+adguardhome`, and from `pi4` `dig @127.0.0.1 doubleclick.net` (expect
+  `0.0.0.0`).
 - **Reachability.** The router forwards TCP 443 to librem, so Caddy decides
   who gets in:
   - A service with `public = true` (Pocket ID at `id.`, Headscale at `hs.`)
@@ -57,9 +96,12 @@ Tailscale's public DERP relays.
   groups `admins` and `family`. Its secret is `headscale-oidc-secret` in sops.
 - Tailnet DNS: MagicDNS names are `<device>.tail.dlpeterson.com`. Every private
   homelab name resolves to librem's tailnet address (`100.64.0.1`) through
-  `extra_records`. Other names go to Quad9 and Cloudflare, so tailnet devices
-  bypass Pi-hole, even at home. AdGuard on librem will replace these
-  resolvers.
+  `extra_records`. Every other name goes to AdGuard Home on `pi4`, through
+  its tailnet address, so tailnet devices get ad blocking at home and away.
+  If `pi4` or the home internet connection is down, tailnet devices can't
+  resolve any name and seem to have no internet at all. Work around it by
+  turning off "Use Tailscale DNS" in the app, or `tailscale set
+--accept-dns=false`.
 - There is no ACL policy yet, so every device can reach every other one. Write
   one before giving `friends` access.
 - `tailscaled` runs with `--no-logs-no-support`, so it sends no logs to
@@ -83,7 +125,7 @@ Tailscale's public DERP relays.
   - Android: tap the version number in the ⋮ menu five times → "Change
     server".
 - **librem itself** is in the Headscale user `server`. It joined with a
-  one-time pre-auth key and `--accept-dns=false`, so it keeps using Pi-hole.
+  one-time pre-auth key and `--accept-dns=false`, so it keeps using LAN DNS.
   To rejoin:
 
   ```

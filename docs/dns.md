@@ -42,7 +42,7 @@ Ignore the dashboard's "not fully protected" nag.
 `id` and `hs` are the only `librem` services in public DNS (see
 [homelab.md](homelab.md)). They point at the router's ASUS DDNS name, which
 the router keeps updated with the home IP, so no DDNS updater runs here. The
-other `*.dlpeterson.com` app names exist only in Pi-hole and in the tailnet.
+other `*.dlpeterson.com` app names exist only in AdGuard Home and in the tailnet.
 
 Cloudflare flattens the apex CNAME. Its answers are Netlify's load balancer
 IPs, which vary by location and over time, so never hard-code them as A/AAAA
@@ -95,9 +95,9 @@ first. Wait 48 h, then switch the nameservers.
 
 ## Checking records from the LAN
 
-The router's DNS Director redirects all port-53 traffic to Pi-hole on `pi4`
+The router's DNS Director redirects all port-53 traffic to AdGuard Home on `pi4`
 (see [router.md](router.md)). From any other LAN host, `dig @<server>` gets
-Pi-hole's recursive answer, not the named server's. `pi4` is exempt from the
+AdGuard's recursive answer, not the named server's. `pi4` is exempt from the
 redirect, so run authoritative or per-resolver checks there:
 
 ```

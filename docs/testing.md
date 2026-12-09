@@ -31,11 +31,13 @@ debug a failing test.
   `systemctl is-system-running --wait` succeeds (no failed units, GNOME
   included). New group combinations get their own check here as new hosts
   are added.
-- `pihole-dns` — starts the `base` + `pihole` module groups in a
+- `adguardhome-dns` — starts the `base` + `adguardhome` module groups in a
   systemd-nspawn container (`containers.machine` rather than
-  `nodes.machine`) and asserts `pi.hole` resolves through pihole-FTL.
+  `nodes.machine`) with a local blocklist, and asserts a listed domain is
+  blocked, an allowlisted one isn't, a rewrite answers locally, and the
+  admin login accepts only the password whose hash was injected.
   Containers share the host kernel and need no KVM, so this one also runs
-  on the aarch64 runner, the platform pi4 runs pihole on.
+  on the aarch64 runner, the platform pi4 runs AdGuard Home on.
 
 ## Container tests
 
@@ -50,7 +52,7 @@ extra-experimental-features = auto-allocate-uids cgroups
 extra-system-features = uid-range
 ```
 
-Without it, `nix flake check` refuses to build `pihole-dns` with a
+Without it, `nix flake check` refuses to build `adguardhome-dns` with a
 missing system feature error.
 
 ## KVM acceleration

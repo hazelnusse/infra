@@ -10,6 +10,18 @@
       cfg = config.homelab;
       services = lib.attrValues cfg.services;
       fqdn = sub: "${sub}.${cfg.domain}";
+      sqliteDumpDir = "/var/backup/sqlite";
+      sqliteDumps = lib.concatMap (
+        s:
+        map (db: {
+          inherit db;
+          dump = "${sqliteDumpDir}/${s.name}-${baseNameOf db}";
+        }) s.sqliteDatabases
+      ) services;
+      privateOnly = ''
+        @outside not remote_ip ${lib.concatStringsSep " " cfg.trustedNetworks}
+        abort @outside
+      '';
       indexPage = pkgs.writeTextDir "index.html" ''
         <!doctype html>
         <html lang="en">
@@ -58,6 +70,11 @@
               { name, ... }:
               {
                 options = {
+                  name = lib.mkOption {
+                    type = lib.types.str;
+                    default = name;
+                    readOnly = true;
+                  };
                   subdomain = lib.mkOption {
                     type = lib.types.str;
                     default = name;
@@ -67,19 +84,34 @@
                     type = lib.types.str;
                     default = "";
                   };
+                  public = lib.mkEnableOption "access from outside trustedNetworks";
                   backupPaths = lib.mkOption {
                     type = lib.types.listOf lib.types.str;
                     default = [ ];
+                  };
+                  sqliteDatabases = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                    description = "SQLite databases backed up through a .backup copy instead of the live file.";
                   };
                 };
               }
             )
           );
         };
+        trustedNetworks = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          description = "Client ranges allowed to reach services that aren't public.";
+        };
         hostNames = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           readOnly = true;
           description = "Every name served by Caddy, for split DNS.";
+        };
+        privateHostNames = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          readOnly = true;
+          description = "Names served only to trustedNetworks, so absent from public DNS.";
         };
         backupPaths = lib.mkOption {
           type = lib.types.listOf lib.types.str;
@@ -89,13 +121,52 @@
         allBackupPaths = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           readOnly = true;
-          description = "backupPaths plus every service's backupPaths.";
+          description = "backupPaths, every service's backupPaths, and the SQLite copies.";
+        };
+        backupExclude = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          readOnly = true;
+          description = "Live SQLite files, which are backed up through their copies.";
+        };
+        backupPrepareCommand = lib.mkOption {
+          type = lib.types.lines;
+          readOnly = true;
+          description = "Script that copies every SQLite database consistently.";
         };
       };
 
       config = {
         homelab.hostNames = [ (fqdn "home") ] ++ map (s: fqdn s.subdomain) services;
-        homelab.allBackupPaths = lib.unique (cfg.backupPaths ++ lib.concatMap (s: s.backupPaths) services);
+        homelab.privateHostNames = [
+          (fqdn "home")
+        ]
+        ++ map (s: fqdn s.subdomain) (lib.filter (s: !s.public) services);
+        homelab.trustedNetworks = [
+          "127.0.0.0/8"
+          "::1/128"
+          "100.64.0.0/10"
+          "fd7a:115c:a1e0::/48"
+        ];
+        homelab.allBackupPaths = lib.unique (
+          cfg.backupPaths
+          ++ lib.concatMap (s: s.backupPaths) services
+          ++ lib.optional (sqliteDumps != [ ]) sqliteDumpDir
+        );
+        homelab.backupExclude = lib.concatMap (d: [
+          d.db
+          "${d.db}-wal"
+          "${d.db}-shm"
+          "${d.db}-journal"
+        ]) sqliteDumps;
+        homelab.backupPrepareCommand = ''
+          install -d -m 0700 ${sqliteDumpDir}
+          rm -f ${sqliteDumpDir}/*
+        ''
+        + lib.concatMapStrings (d: ''
+          if [ -e ${d.db} ]; then
+            ${lib.getExe pkgs.sqlite} ${d.db} ".backup '${d.dump}'"
+          fi
+        '') sqliteDumps;
 
         security.acme = {
           acceptTerms = true;
@@ -115,6 +186,7 @@
             ${fqdn "home"} = {
               useACMEHost = cfg.domain;
               extraConfig = ''
+                ${privateOnly}
                 root * ${indexPage}
                 file_server
               '';
@@ -125,7 +197,10 @@
               s:
               lib.nameValuePair (fqdn s.subdomain) {
                 useACMEHost = cfg.domain;
-                extraConfig = "reverse_proxy 127.0.0.1:${toString s.port}";
+                extraConfig = ''
+                  ${lib.optionalString (!s.public) privateOnly}
+                  reverse_proxy 127.0.0.1:${toString s.port}
+                '';
               }
             ) services
           );

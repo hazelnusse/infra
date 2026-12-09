@@ -1,4 +1,7 @@
 { config, ... }:
+let
+  inherit (config.flake.modules.nixos) homelab pocket-id headscale;
+in
 {
   perSystem =
     { lib, pkgs, ... }:
@@ -6,17 +9,30 @@
       checks = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
         homelab = pkgs.testers.runNixOSTest {
           name = "homelab";
-          nodes.machine = {
-            imports = [ config.flake.modules.nixos.homelab ];
+          nodes.server = {
+            imports = [
+              homelab
+              pocket-id
+              headscale
+            ];
             homelab = {
               domain = "example.test";
-              lanAddress = "127.0.0.1";
+              lanAddress = "192.168.1.2";
               acme.credentialsFile = pkgs.writeText "acme.env" "CF_DNS_API_TOKEN=dummy";
               services.stub = {
                 port = 8080;
                 description = "Stub service";
               };
             };
+            services.headscale.settings.derp = {
+              urls = [ ];
+              server = {
+                enabled = true;
+                region_id = 999;
+                stun_listen_addr = "0.0.0.0:3478";
+              };
+            };
+            services.pocket-id.credentials.ENCRYPTION_KEY = pkgs.writeText "key" "0123456789abcdef0123456789abcdef";
             systemd.services.stub = {
               wantedBy = [ "multi-user.target" ];
               script = ''
@@ -25,24 +41,58 @@
                 exec ${lib.getExe pkgs.python3} -m http.server 8080 --bind 127.0.0.1
               '';
             };
+            environment.systemPackages = [
+              pkgs.curl
+              pkgs.sqlite
+            ];
+          };
+          nodes.outside = {
             environment.systemPackages = [ pkgs.curl ];
           };
-          testScript = ''
-            machine.wait_for_unit("caddy.service")
-            machine.wait_for_unit("stub.service")
-            machine.wait_for_open_port(443)
-            machine.wait_for_open_port(8080)
+          testScript =
+            { nodes, ... }:
+            let
+              serverIP = nodes.server.networking.primaryIPAddress;
+            in
+            ''
+              server.wait_for_unit("caddy.service")
+              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085)]:
+                  server.wait_for_unit(f"{unit}.service")
+                  server.wait_for_open_port(port)
+              server.wait_for_open_port(443)
 
-            def get(host):
-                return machine.succeed(
-                    f"curl -sfk --resolve {host}:443:127.0.0.1 https://{host}/"
-                )
+              def get(node, host, path="/", address="127.0.0.1"):
+                  return node.succeed(
+                      f"curl -sfLk --resolve {host}:443:{address} https://{host}{path}"
+                  )
 
-            assert "stub-ok" in get("stub.example.test")
-            index = get("home.example.test")
-            assert "https://stub.example.test" in index, index
-            assert "Stub service" in index, index
-          '';
+              with subtest("trusted clients reach every service"):
+                  assert "stub-ok" in get(server, "stub.example.test")
+                  index = get(server, "home.example.test")
+                  assert "https://stub.example.test" in index, index
+                  assert "Stub service" in index, index
+                  assert "https://id.example.test" in index, index
+                  get(server, "id.example.test")
+                  get(server, "hs.example.test", "/health")
+
+              with subtest("outside clients reach only public services"):
+                  outside.wait_until_succeeds("ping -c1 ${serverIP}")
+                  get(outside, "id.example.test", address="${serverIP}")
+                  get(outside, "hs.example.test", "/health", address="${serverIP}")
+                  for host in ["stub.example.test", "home.example.test"]:
+                      status, _ = outside.execute(
+                          f"curl -sk --resolve {host}:443:${serverIP} https://{host}/"
+                      )
+                      assert status in (52, 56, 92), f"{host}: curl exited {status}"
+
+              with subtest("SQLite databases are copied consistently"):
+                  server.succeed("""${nodes.server.homelab.backupPrepareCommand}""")
+                  for db in ["id-pocket-id.db", "hs-db.sqlite"]:
+                      result = server.succeed(
+                          f"sqlite3 /var/backup/sqlite/{db} 'PRAGMA integrity_check'"
+                      )
+                      assert result.strip() == "ok", f"{db}: {result}"
+            '';
         };
       };
     };

@@ -6,10 +6,6 @@
       prefix = "C-a";
       mouse = true;
       terminal = "tmux-256color";
-      # "tmux-256color"'s terminfo entry doesn't declare cursor-shape
-      # capabilities (Ss/Se) by default; without this, any program's
-      # (nvim, etc.) cursor-shape escape codes render as stray glyphs.
-      terminalOverrides = ",*:Ss=\\E[%p1%d q:Se=\\E[2 q";
       modeKeys = "vi";
       vimVisualKeys = true;
       # tmux only recognizes clipboard/cursor-style/focus/title pass-through
@@ -28,10 +24,6 @@
         bind '"' split-window -v -c "#{pane_current_path}"
         bind % split-window -h -c "#{pane_current_path}"
       '';
-      # zsh-vi-mode reads this to skip its cursor-shape codes. Must be
-      # set here, not in the zsh wrapper's env -- tmux panes don't
-      # inherit that, only tmux's own environment table.
-      setEnvironment.ZVM_CURSOR_STYLE_ENABLED = "false";
       # Deliberately no tmuxPlugins.yank. It rebinds copy-mode's `y` to
       # `copy-pipe-and-cancel "xclip -selection clipboard"` (and
       # MouseDragEnd1Pane to the same with `-selection primary`), which

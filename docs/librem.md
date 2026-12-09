@@ -130,3 +130,42 @@ help if `pi4` is taken along with it.
 
 6. Delete the local passphrase file and the staged private keys once the
    machine boots and unlocks.
+
+## withings-sync
+
+`withings-sync.timer` runs every 3 hours with up to 1 hour of random delay, and
+uploads new Withings weigh-ins to Garmin Connect (`modules/withings-sync.nix`).
+The Garmin username comes from the sops secret `withings-sync-env`. No passwords
+are stored, only tokens in `/var/lib/withings-sync`. The tokens refresh
+themselves on each run. Runs that find no new measurements log
+`ERROR - No measurements to upload`. That is not a failure.
+
+If the state directory is lost or a token stops working, sign in again. Both
+steps are interactive.
+
+1. Withings: open the printed URL, approve access, then paste the code within
+   about 30 s.
+
+   ```
+   ssh -t root@192.168.50.42 \
+     runuser -u withings-sync -- \
+     withings-sync \
+     --config-folder /var/lib/withings-sync \
+     --fromdate <yyyy-mm-dd> --no-upload -v
+   ```
+
+2. Garmin: enter the username, password and MFA code if asked.
+
+   ```
+   ssh -t root@192.168.50.42 \
+     runuser -u withings-sync -- \
+     withings-sync-garmin-login
+   ```
+
+Uploads start from the `last_sync` timestamp in `.withings_user.json`. On a
+fresh sign-in it defaults to midnight today, so weigh-ins from earlier today
+get uploaded again. Set it to the current time with `jq` if they are already
+in Garmin. A run with `--fromdate` neither reads nor updates `last_sync`.
+
+Garmin rejects logins that happen too often (SSO 401/403). Don't trigger the
+service in a tight loop.

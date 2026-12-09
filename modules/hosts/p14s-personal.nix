@@ -7,6 +7,7 @@
         imports = [
           config.flake.modules.nixos.workstation
           config.flake.modules.nixos.laptop-power
+          config.flake.modules.nixos.tailscale
         ];
 
         networking.hostName = "p14s-personal";

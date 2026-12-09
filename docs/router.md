@@ -53,6 +53,17 @@ No other router-side config is needed — `pi4` handles NAT for the VPN
 subnet itself (see `modules/hosts/pi4-wireguard.nix`), so no LAN routing
 table changes are required.
 
+## HTTPS to `librem` (`WAN → Virtual Server / Port Forwarding`)
+
+- Port forwarding `librem-https`: external TCP `443` → `192.168.50.42:443`.
+  Added 2026-12-08.
+
+Only `id.dlpeterson.com` (Pocket ID) and `hs.dlpeterson.com` (Headscale) are
+meant to be public. Caddy on `librem` drops every other name for clients
+outside the LAN and tailnet (see [homelab.md](homelab.md)). That relies on
+this forward keeping the client's real source address, which a plain port
+forward does. Port 80 is not forwarded: certificates use DNS-01.
+
 ## DNS Director (`LAN → DNS Director`)
 
 - Enable DNS Director: **On**

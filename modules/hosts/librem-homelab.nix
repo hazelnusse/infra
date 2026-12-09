@@ -19,6 +19,7 @@ in
           credentialsFile = config.sops.templates."acme-cloudflare.env".path;
         };
         backupPaths = [ "/var/lib/withings-sync" ];
+        trustedNetworks = [ "192.168.50.0/24" ];
       };
 
       sops.secrets.cloudflare-api-token = { };
@@ -42,6 +43,8 @@ in
         passwordFile = config.sops.secrets.restic-password.path;
         initialize = true;
         paths = config.homelab.allBackupPaths;
+        exclude = config.homelab.backupExclude;
+        backupPrepareCommand = config.homelab.backupPrepareCommand;
         extraOptions = [
           "sftp.command='ssh -p 23 -i ${config.sops.secrets.storagebox-ssh-key.path} -o IdentitiesOnly=yes ${storageBoxUser}@${storageBox} -s sftp'"
         ];

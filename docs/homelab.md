@@ -18,12 +18,85 @@ framework is `modules/homelab.nix`, and librem's settings are in
 - **Routing.** Caddy has one virtual host per service, each a `reverse_proxy` to
   `127.0.0.1:<port>`. It also serves `home.dlpeterson.com`, an index page
   generated from the list of services.
-- **Names.** These hostnames are not in public DNS. Pi-hole on `pi4` resolves
-  every `homelab.hostNames` entry to `librem` (`modules/hosts/pi4-homelab-dns.nix`
-  reads them from librem's configuration). The apex, `www` and mail records are
-  untouched. Deploy `pi4` whenever a service is added or removed.
-- **Reachability.** Apps are LAN-only for now. Remote access comes with
-  Headscale.
+- **Names.** On the LAN, Pi-hole on `pi4` resolves every `homelab.hostNames`
+  entry to `librem` (`modules/hosts/pi4-homelab-dns.nix` reads them from
+  librem's configuration). Deploy `pi4` whenever a service is added or
+  removed. Only public services also have a public DNS record (see
+  `docs/dns.md`). The apex, `www` and mail records are untouched.
+- **Reachability.** The router forwards TCP 443 to librem, so Caddy decides
+  who gets in:
+  - A service with `public = true` (Pocket ID at `id.`, Headscale at `hs.`)
+    answers anyone.
+  - Every other service, and `home.`, answers only clients in
+    `homelab.trustedNetworks`: loopback, the LAN and the tailnet. Anyone else
+    has the connection dropped (`abort`) before any request reaches the app.
+    This works because the port forward keeps the client's real address and
+    nothing sits in front of Caddy.
+
+## Accounts and remote access
+
+**Pocket ID** (`https://id.dlpeterson.com`, `modules/pocket-id.nix`) is the one
+login for every app. It has no passwords, only passkeys, and no open
+registration.
+
+- `pocket-id-encryption-key` in sops encrypts parts of its database. It is
+  also in Bitwarden. Without it, a restored database is useless.
+- Groups: `admins`, `family`, `friends`. Each app's OIDC client in Pocket ID
+  lists the groups allowed to use it.
+- **Invite someone:** Administration → Users → add the user and their groups.
+  Then send them a one-time login link (the user's ⋯ menu), so they can
+  register a passkey. Encourage a second passkey (for example, phone and
+  laptop), because there is no password to fall back on.
+
+**Headscale** (`https://hs.dlpeterson.com`, `modules/headscale.nix`,
+`modules/hosts/librem-headscale.nix`) coordinates the tailnet. Devices use the
+official Tailscale clients and talk to each other directly, or through
+Tailscale's public DERP relays.
+
+- Logging in goes through Pocket ID: the OIDC client "Headscale" allows the
+  groups `admins` and `family`. Its secret is `headscale-oidc-secret` in sops.
+- Tailnet DNS: MagicDNS names are `<device>.tail.dlpeterson.com`. Every private
+  homelab name resolves to librem's tailnet address (`100.64.0.1`) through
+  `extra_records`. Other names go to Quad9 and Cloudflare, so tailnet devices
+  bypass Pi-hole, even at home. AdGuard on librem will replace these
+  resolvers.
+- There is no ACL policy yet, so every device can reach every other one. Write
+  one before giving `friends` access.
+- `tailscaled` runs with `--no-logs-no-support`, so it sends no logs to
+  Tailscale Inc.
+
+**Join a device:**
+
+- **NixOS:** import `flake.modules.nixos.tailscale`, deploy, then:
+
+  ```
+  sudo tailscale up \
+    --login-server=https://hs.dlpeterson.com \
+    --operator=$USER
+  ```
+
+  Open the URL it prints and sign in.
+
+- **Phone:** in the Tailscale app, choose a custom coordination server
+  `https://hs.dlpeterson.com` before signing in.
+  - iOS: Settings → Accounts → ⋯ → "Use custom coordination server".
+  - Android: tap the version number in the ⋮ menu five times → "Change
+    server".
+- **librem itself** is in the Headscale user `server`. It joined with a
+  one-time pre-auth key and `--accept-dns=false`, so it keeps using Pi-hole.
+  To rejoin:
+
+  ```
+  headscale preauthkeys create --user 1 --expiration 10m
+  tailscale up --login-server=https://hs.dlpeterson.com \
+    --authkey=<key> --accept-dns=false --hostname=librem
+  ```
+
+  If its tailnet address ever changes, update `extra_records` in
+  `modules/hosts/librem-headscale.nix`.
+
+- **Remove a device:** `headscale nodes list`, then
+  `headscale nodes delete -i <id>`.
 
 ## Adding a service
 
@@ -36,8 +109,14 @@ framework is `modules/homelab.nix`, and librem's settings are in
      port = 9000;
      description = "Recipes";
      backupPaths = [ "/var/lib/mealie" ];
+     sqliteDatabases = [ "/var/lib/mealie/mealie.db" ];
    };
    ```
+
+   List every SQLite database in `sqliteDatabases`, so it is backed up from a
+   consistent copy (see Backups). Add `public = true` only if people outside
+   the LAN and tailnet must reach it without the tailnet, and add its public
+   DNS record.
 
 3. Deploy `librem`, then `pi4`.
 
@@ -56,6 +135,12 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
   read.
 - **Access.** librem logs in with `storagebox-ssh-key`, a dedicated key from
   sops. The box's host key is pinned in `programs.ssh.knownHosts`.
+- **SQLite.** Copying a database file while the app writes to it can give a
+  corrupt backup. So before each run, `homelab.backupPrepareCommand` copies
+  every listed database with `sqlite3 .backup` into `/var/backup/sqlite/`
+  (named `<service>-<file>`), and restic skips the live files. To restore one,
+  stop the service and copy the file from `/var/backup/sqlite/` back over the
+  live database.
 - **Retention.** 7 daily, 5 weekly and 12 monthly snapshots. Each run also
   checks the repository and reads 5% of the stored data back.
 - **Ransomware protection.** The Storage Box takes its own daily snapshots

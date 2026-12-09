@@ -36,6 +36,13 @@ Ignore the dashboard's "not fully protected" nag.
 | CNAME | `protonmail._domainkey`  | `protonmail.domainkey.dfbmfynzstfl4efr7h3rkum4fw3qtv4cabee3oepmbnodbrx6i7ea.domains.proton.ch`  | DKIM                    |
 | CNAME | `protonmail2._domainkey` | `protonmail2.domainkey.dfbmfynzstfl4efr7h3rkum4fw3qtv4cabee3oepmbnodbrx6i7ea.domains.proton.ch` | DKIM                    |
 | CNAME | `protonmail3._domainkey` | `protonmail3.domainkey.dfbmfynzstfl4efr7h3rkum4fw3qtv4cabee3oepmbnodbrx6i7ea.domains.proton.ch` | DKIM                    |
+| CNAME | `id`                     | `blinkingsquirrel3290.asuscomm.com`                                                             | Pocket ID on `librem`   |
+| CNAME | `hs`                     | `blinkingsquirrel3290.asuscomm.com`                                                             | Headscale on `librem`   |
+
+`id` and `hs` are the only `librem` services in public DNS (see
+[homelab.md](homelab.md)). They point at the router's ASUS DDNS name, which
+the router keeps updated with the home IP, so no DDNS updater runs here. The
+other `*.dlpeterson.com` app names exist only in Pi-hole and in the tailnet.
 
 Cloudflare flattens the apex CNAME. Its answers are Netlify's load balancer
 IPs, which vary by location and over time, so never hard-code them as A/AAAA
@@ -55,7 +62,7 @@ accounts use that address today. The long-term email plan is still open.
 - no IP filter, because the home IP is dynamic
 - no expiry
 
-`librem` uses it for ACME DNS-01 certificates and dynamic DNS. If it leaks,
+`librem` uses it for ACME DNS-01 certificates. If it leaks,
 revoke it in Cloudflare (Profile → API Tokens), create a new one with the same
 scope, and replace it with `sops secrets/librem.yaml`. Nothing else needs to
 change, so there is no backup copy of it.

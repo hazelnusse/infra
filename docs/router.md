@@ -7,7 +7,7 @@ reset or a bad firmware update without having to be rediscovered from
 scratch.
 
 LAN: `192.168.50.0/24`, router at `192.168.50.1`. `pi4` (this repo's
-Pi-hole host) is at `192.168.50.234`.
+DNS host) is at `192.168.50.234`.
 
 ## Backups
 
@@ -35,7 +35,7 @@ restoring the `.CFG` file.
 - DNS Server 1: `192.168.50.234` (`pi4`)
 - "Advertise router's IP in addition to user-specified DNS": **No** —
   otherwise clients get both the router and `pi4` as resolvers and can
-  round-robin around Pi-hole
+  round-robin around AdGuard Home
 
 ## WireGuard remote access (`WAN → DDNS`, `WAN → Virtual Server / Port Forwarding`)
 
@@ -72,21 +72,12 @@ forward does. Port 80 is not forwarded: certificates use DNS-01.
 
 The client exception for `pi4` is load-bearing, not optional: without it,
 `pi4`'s own outbound DNS queries (to whatever upstreams
-`modules/pihole.nix` configures) get redirected back to `pi4` itself,
+`modules/adguardhome.nix` configures) get redirected back to `pi4` itself,
 since it's just another LAN client from the router's point of view. This
 caused every upstream query to come back `REFUSED` — confirmed live by
 testing `9.9.9.9` and `8.8.8.8` directly from `pi4`, which resolved
 correctly with the client exception in place and failed identically
 without it.
-
-## `pihole status` false negative on `pi4`
-
-`pihole status` (and anything else in the CLI using `getFTLPID()`) always
-reports "DNS service is NOT running" on this host, even when it's healthy.
-It checks for a PID file at `/run/pihole-FTL.pid`, but NixOS runs FTL in
-`no-daemon` mode directly under systemd (`Type=simple`), which never writes
-one — systemd tracks the process itself. Trust `systemctl status
-pihole-ftl` / `ss -tulnp | grep :53` instead.
 
 ## Wireless (`Wireless → General`)
 

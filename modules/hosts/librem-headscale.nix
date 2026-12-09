@@ -21,6 +21,8 @@ in
         email_verified_required = false;
       };
 
+      services.headscale.settings.dns.nameservers.global = [ "100.64.0.4" ];
+
       services.headscale.settings.dns.extra_records = lib.concatMap (name: [
         {
           inherit name;

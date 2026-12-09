@@ -71,8 +71,13 @@ Check it without printing it:
 
 ## DNSSEC
 
-Turn it on in Cloudflare (DNS → Settings → DNSSEC). Then add the DS record it
-shows at Namecheap (Domain → Advanced DNS → DNSSEC). Only do this once
+Enabled on 2026-12-08. The DS record is at Namecheap: key tag 2371, algorithm
+13, digest type 2. Validating resolvers (1.1.1.1, 8.8.8.8) set the `ad` flag on
+answers for this zone.
+
+To set it up again, turn it on in Cloudflare (DNS → Settings → DNSSEC). Then
+add the DS record it shows at Namecheap (Domain → Advanced DNS → DNSSEC). Do
+this only once
 resolvers have dropped the old nameservers. The `.com` delegation TTL is 48 h.
 If the DS record is added while some resolver still asks Namecheap, that
 resolver gets unsigned answers, and validating resolvers return SERVFAIL for

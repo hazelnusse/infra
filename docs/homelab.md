@@ -151,6 +151,14 @@ self-registration are off.
   inventory. Callback `/api/v1/users/login/oidc/callback`. Everyone gets an
   empty inventory ("collection") on first sign-in; to share yours, create an
   invitation in its settings and have them accept it.
+- **Actual** (`https://actual.dlpeterson.com`, `modules/actual.nix`):
+  budgeting. Callback `/openid/callback`. The first person to sign in became
+  the server owner; everyone else allowed by Pocket ID gets an account on first
+  sign-in. Actual doesn't check groups itself, so the client's allowed groups in
+  Pocket ID are what keep others out. Data is in `/var/lib/private/actual`
+  (it runs as a dynamic user): `server-files/account.sqlite` for users, and
+  per budget a `file-<id>.blob` snapshot plus a `group-<id>.sqlite` of later
+  changes.
 
 ## Adding a service
 
@@ -192,9 +200,25 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
 - **SQLite.** Copying a database file while the app writes to it can give a
   corrupt backup. So before each run, `homelab.backupPrepareCommand` copies
   every listed database with `sqlite3 .backup` into `/var/backup/sqlite/`
-  (named `<service>-<file>`), and restic skips the live files. To restore one,
-  stop the service and copy the file from `/var/backup/sqlite/` back over the
-  live database.
+  (named `<service>-<file>`), and restic skips the live files. Entries may be
+  shell globs (Actual's per-budget `group-*.sqlite`).
+- **Restoring a service.** Restore its whole data directory, not just the
+  databases: apps keep state next to them (Actual's `.migrate` records which
+  schema migrations have run, and without it Actual refuses to start).
+
+  ```
+  systemctl stop actual
+  restic-storagebox restore latest --target /root/r \
+    --include /var/lib/private/actual --include /var/backup/sqlite
+  rm -rf /var/lib/private/actual
+  cp -a /root/r/var/lib/private/actual /var/lib/private/actual
+  ```
+
+  Then copy each `/root/r/var/backup/sqlite/<service>-<file>` over
+  `<file>` in the restored directory, give everything the directory's owner
+  (`chown -R --reference=<dir> <dir>`, or the app can't write its database),
+  start the service and delete `/root/r`.
+
 - **Retention.** 7 daily, 5 weekly and 12 monthly snapshots. Each run also
   checks the repository and reads 5% of the stored data back.
 - **Ransomware protection.** The Storage Box takes its own daily snapshots

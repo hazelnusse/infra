@@ -15,7 +15,7 @@
         s:
         map (db: {
           inherit db;
-          dump = "${sqliteDumpDir}/${s.name}-${baseNameOf db}";
+          prefix = "${sqliteDumpDir}/${s.name}-";
         }) s.sqliteDatabases
       ) services;
       privateOnly = ''
@@ -92,7 +92,7 @@
                   sqliteDatabases = lib.mkOption {
                     type = lib.types.listOf lib.types.str;
                     default = [ ];
-                    description = "SQLite databases backed up through a .backup copy instead of the live file.";
+                    description = "SQLite databases backed up through a .backup copy instead of the live file. Shell globs are allowed.";
                   };
                 };
               }
@@ -163,9 +163,10 @@
           rm -f ${sqliteDumpDir}/*
         ''
         + lib.concatMapStrings (d: ''
-          if [ -e ${d.db} ]; then
-            ${lib.getExe pkgs.sqlite} ${d.db} ".backup '${d.dump}'"
-          fi
+          for db in ${d.db}; do
+            [ -e "$db" ] || continue
+            ${lib.getExe pkgs.sqlite} "$db" ".backup '${d.prefix}$(basename "$db")'"
+          done
         '') sqliteDumps;
 
         security.acme = {

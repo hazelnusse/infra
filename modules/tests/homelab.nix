@@ -5,6 +5,7 @@ let
     pocket-id
     headscale
     homebox
+    actual
     ;
 in
 {
@@ -20,8 +21,10 @@ in
               pocket-id
               headscale
               homebox
+              actual
             ];
             services.homebox.settings.HBOX_OIDC_ENABLED = lib.mkForce "false";
+            services.actual.settings.openId.discoveryURL = lib.mkForce "";
             homelab = {
               domain = "example.test";
               lanAddress = "192.168.1.2";
@@ -63,7 +66,7 @@ in
             in
             ''
               server.wait_for_unit("caddy.service")
-              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745)]:
+              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006)]:
                   server.wait_for_unit(f"{unit}.service")
                   server.wait_for_open_port(port)
               server.wait_for_open_port(443)
@@ -84,6 +87,9 @@ in
                   assert "https://homebox.example.test" in index, index
                   status = get(server, "homebox.example.test", "/api/v1/status")
                   assert '"health":true' in status, status
+                  assert "https://actual.example.test" in index, index
+                  health = get(server, "actual.example.test", "/health")
+                  assert '"status":"UP"' in health, health
 
               with subtest("outside clients reach only public services"):
                   outside.wait_until_succeeds("ping -c1 ${serverIP}")
@@ -96,8 +102,20 @@ in
                       assert status in (52, 56, 92), f"{host}: curl exited {status}"
 
               with subtest("SQLite databases are copied consistently"):
+                  for group in ["a", "b"]:
+                      server.succeed(
+                          f"sqlite3 /var/lib/private/actual/user-files/group-{group}.sqlite"
+                          " 'CREATE TABLE messages (x)'"
+                      )
                   server.succeed("""${nodes.server.homelab.backupPrepareCommand}""")
-                  for db in ["id-pocket-id.db", "hs-db.sqlite", "homebox-homebox.db"]:
+                  for db in [
+                      "id-pocket-id.db",
+                      "hs-db.sqlite",
+                      "homebox-homebox.db",
+                      "actual-account.sqlite",
+                      "actual-group-a.sqlite",
+                      "actual-group-b.sqlite",
+                  ]:
                       result = server.succeed(
                           f"sqlite3 /var/backup/sqlite/{db} 'PRAGMA integrity_check'"
                       )

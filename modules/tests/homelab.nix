@@ -1,6 +1,11 @@
 { config, ... }:
 let
-  inherit (config.flake.modules.nixos) homelab pocket-id headscale;
+  inherit (config.flake.modules.nixos)
+    homelab
+    pocket-id
+    headscale
+    homebox
+    ;
 in
 {
   perSystem =
@@ -14,7 +19,9 @@ in
               homelab
               pocket-id
               headscale
+              homebox
             ];
+            services.homebox.settings.HBOX_OIDC_ENABLED = lib.mkForce "false";
             homelab = {
               domain = "example.test";
               lanAddress = "192.168.1.2";
@@ -56,7 +63,7 @@ in
             in
             ''
               server.wait_for_unit("caddy.service")
-              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085)]:
+              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745)]:
                   server.wait_for_unit(f"{unit}.service")
                   server.wait_for_open_port(port)
               server.wait_for_open_port(443)
@@ -74,6 +81,9 @@ in
                   assert "https://id.example.test" in index, index
                   get(server, "id.example.test")
                   get(server, "hs.example.test", "/health")
+                  assert "https://homebox.example.test" in index, index
+                  status = get(server, "homebox.example.test", "/api/v1/status")
+                  assert '"health":true' in status, status
 
               with subtest("outside clients reach only public services"):
                   outside.wait_until_succeeds("ping -c1 ${serverIP}")
@@ -87,7 +97,7 @@ in
 
               with subtest("SQLite databases are copied consistently"):
                   server.succeed("""${nodes.server.homelab.backupPrepareCommand}""")
-                  for db in ["id-pocket-id.db", "hs-db.sqlite"]:
+                  for db in ["id-pocket-id.db", "hs-db.sqlite", "homebox-homebox.db"]:
                       result = server.succeed(
                           f"sqlite3 /var/backup/sqlite/{db} 'PRAGMA integrity_check'"
                       )

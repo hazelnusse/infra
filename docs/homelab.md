@@ -140,6 +140,18 @@ Tailscale's public DERP relays.
 - **Remove a device:** `headscale nodes list`, then
   `headscale nodes delete -i <id>`.
 
+## Apps
+
+Each app signs in through its own OIDC client in Pocket ID (allowed groups
+`admins` and `family`). Its client ID is in `modules/hosts/librem-<app>.nix`
+and its secret is `<app>-oidc-secret` in sops. The apps' own passwords and
+self-registration are off.
+
+- **Homebox** (`https://homebox.dlpeterson.com`, `modules/homebox.nix`): home
+  inventory. Callback `/api/v1/users/login/oidc/callback`. Everyone gets an
+  empty inventory ("collection") on first sign-in; to share yours, create an
+  invitation in its settings and have them accept it.
+
 ## Adding a service
 
 1. Write a module for the app, usually the nixpkgs service bound to

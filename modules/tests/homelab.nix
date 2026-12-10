@@ -6,6 +6,7 @@ let
     headscale
     homebox
     actual
+    mealie
     ;
 in
 {
@@ -22,9 +23,11 @@ in
               headscale
               homebox
               actual
+              mealie
             ];
             services.homebox.settings.HBOX_OIDC_ENABLED = lib.mkForce "false";
             services.actual.settings.openId.discoveryURL = lib.mkForce "";
+            services.mealie.settings.OIDC_AUTH_ENABLED = lib.mkForce false;
             homelab = {
               domain = "example.test";
               lanAddress = "192.168.1.2";
@@ -66,7 +69,7 @@ in
             in
             ''
               server.wait_for_unit("caddy.service")
-              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006)]:
+              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006), ("mealie", 9000)]:
                   server.wait_for_unit(f"{unit}.service")
                   server.wait_for_open_port(port)
               server.wait_for_open_port(443)
@@ -90,6 +93,19 @@ in
                   assert "https://actual.example.test" in index, index
                   health = get(server, "actual.example.test", "/health")
                   assert '"status":"UP"' in health, health
+                  assert "https://mealie.example.test" in index, index
+                  about = get(server, "mealie.example.test", "/api/app/about")
+                  assert '"production":true' in about, about
+
+              with subtest("Mealie refuses password logins"):
+                  login = "-d username=changeme@example.com -d password=MyPassword"
+                  server.succeed(f"curl -sf {login} http://127.0.0.1:9000/api/auth/token")
+                  code = server.succeed(
+                      "curl -sk -o /dev/null -w '%{http_code}'"
+                      f" --resolve mealie.example.test:443:127.0.0.1 {login}"
+                      " https://mealie.example.test/api/auth/token"
+                  )
+                  assert code == "403", code
 
               with subtest("outside clients reach only public services"):
                   outside.wait_until_succeeds("ping -c1 ${serverIP}")
@@ -115,6 +131,7 @@ in
                       "actual-account.sqlite",
                       "actual-group-a.sqlite",
                       "actual-group-b.sqlite",
+                      "mealie-mealie.db",
                   ]:
                       result = server.succeed(
                           f"sqlite3 /var/backup/sqlite/{db} 'PRAGMA integrity_check'"

@@ -92,6 +92,7 @@
               ++ (with pkgs; [
                 config.packages.alacritty-nixgl
                 config.packages.zsh-work
+                awscli2
                 azure-cli
                 jira-cli-go
                 wireguard-tools

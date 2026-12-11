@@ -35,13 +35,14 @@ safe from them once its value has been changed after the switch to hybrid
 keys. Secrets still holding a value from before the switch:
 
 - `secrets/librem.yaml`: all except `acme-email` and `withings-sync-env`,
-  which are identifiers rather than secrets, `restic-password` and
-  `pocket-id-encryption-key`
+  which are identifiers rather than secrets, `restic-password`,
+  `pocket-id-encryption-key` and `cloudflare-api-token`
 - `secrets/pi4.yaml`: all
 
 The restic password was changed with `restic key add` and `key remove`,
-which keeps the repository's master key. The Storage Box's own snapshots
-still hold the old key file until they expire.
+which keeps the repository's master key. No Storage Box snapshot holds
+the old key file, because automatic snapshots were only turned on
+afterwards.
 
 The Storage Box SSH key left sops: librem now keeps its own key on disk
 (see `docs/homelab.md`), and the box no longer accepts the old one.

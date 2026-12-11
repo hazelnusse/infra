@@ -31,7 +31,6 @@ in
       '';
 
       sops.secrets.restic-password = { };
-      sops.secrets.storagebox-ssh-key = { };
 
       programs.ssh.knownHosts.storagebox = {
         hostNames = [ "[${storageBox}]:23" ];
@@ -46,7 +45,7 @@ in
         exclude = config.homelab.backupExclude;
         backupPrepareCommand = config.homelab.backupPrepareCommand;
         extraOptions = [
-          "sftp.command='ssh -p 23 -i ${config.sops.secrets.storagebox-ssh-key.path} -o IdentitiesOnly=yes ${storageBoxUser}@${storageBox} -s sftp'"
+          "sftp.command='ssh -p 23 -i /var/lib/restic-storagebox/id_ed25519 -o IdentitiesOnly=yes ${storageBoxUser}@${storageBox} -s sftp'"
         ];
         timerConfig = {
           OnCalendar = "03:00";

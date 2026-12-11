@@ -36,7 +36,8 @@ keys. Secrets still holding a value from before the switch:
 
 - `secrets/librem.yaml`: all except `acme-email` and `withings-sync-env`,
   which are identifiers rather than secrets, `restic-password`,
-  `pocket-id-encryption-key` and `cloudflare-api-token`
+  `pocket-id-encryption-key`, `cloudflare-api-token` and the four
+  `*-oidc-secret`s
 - `secrets/pi4.yaml`: all
 
 The restic password was changed with `restic key add` and `key remove`,

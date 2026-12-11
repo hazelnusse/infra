@@ -1,0 +1,39 @@
+# Cryptography
+
+What each part of this setup uses for encryption, key exchange and
+signatures, following the NSA advisory "Immediate Actions to Push Toward
+Post-Quantum" (PP-26-4956, December 2026).
+
+## The rule
+
+The advisory asks for CNSA 2.0 (ML-KEM-1024, ML-DSA-87, AES-256,
+SHA-384/512), with CNSA 1.0 (P-384, RSA ≥ 3072) as the interim. Not all of
+this stack can meet that, so:
+
+1. **Key exchange:** a post-quantum hybrid wherever the software has one,
+   with classical-only options removed once every client supports the
+   hybrid. This is what protects against traffic or files being recorded now
+   and decrypted later.
+2. **Symmetric encryption:** AES-256 where it can be chosen.
+3. **Signatures and certificates:** the strongest CNSA 1.0 option the
+   software allows (P-384 over P-256).
+
+## Where it stands
+
+| Area                            | Uses                                                              | Notes                                                                                |
+| ------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| sops secrets (`secrets/*.yaml`) | age ML-KEM-768 + X25519 hybrid recipients; AES-256-GCM for values | Old versions in git history are X25519 only, so their values are rotated (see below) |
+| LUKS (librem, p14s, nuc)        | aes-xts-plain64, 512-bit key (AES-256); argon2id                  | —                                                                                    |
+| restic backup data              | AES-256-CTR + Poly1305-AES; scrypt                                | —                                                                                    |
+| Tang (pi4)                      | P-521                                                             | CNSA 1.0                                                                             |
+
+### sops history
+
+Every past version of `secrets/*.yaml` is public and was encrypted only to
+X25519. Re-encrypting doesn't change those versions, so a secret is only
+safe from them once its value has been changed after the switch to hybrid
+keys. Secrets still holding a value from before the switch:
+
+- `secrets/librem.yaml`: all except `acme-email` and `withings-sync-env`,
+  which are identifiers rather than secrets
+- `secrets/pi4.yaml`: all

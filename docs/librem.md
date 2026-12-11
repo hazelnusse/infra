@@ -113,10 +113,10 @@ help if `pi4` is taken along with it.
 3. Put the extra files in place:
    - Host keys go under a staging directory (`<dir>/etc/ssh/` and
      `<dir>/etc/secrets/initrd/`).
-   - The main host key's age recipient (`ssh-to-age`) must match `&librem`
-     in `.sops.yaml`.
-   - If you generate new keys, update `.sops.yaml` and run
-     `sops updatekeys secrets/librem.yaml`.
+   - The sops key goes in `<dir>/var/lib/sops-nix/key.txt`. Its public key
+     (`age-keygen -y`) must match `&librem` in `.sops.yaml`.
+   - If you generate a new sops key, update `.sops.yaml` and re-encrypt
+     `secrets/librem.yaml` (see "Changing keys" in `docs/secrets.md`).
 4. Write the LUKS passphrase to a local file, without a trailing newline.
 5. Install:
 

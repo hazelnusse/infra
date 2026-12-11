@@ -35,7 +35,8 @@ safe from them once its value has been changed after the switch to hybrid
 keys. Secrets still holding a value from before the switch:
 
 - `secrets/librem.yaml`: all except `acme-email` and `withings-sync-env`,
-  which are identifiers rather than secrets, and `restic-password`
+  which are identifiers rather than secrets, `restic-password` and
+  `pocket-id-encryption-key`
 - `secrets/pi4.yaml`: all
 
 The restic password was changed with `restic key add` and `key remove`,

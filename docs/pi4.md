@@ -48,3 +48,30 @@ ssh root@192.168.50.234 "$p/bin/rpi-eeprom-update"
 
 `rpi-eeprom-update` only reports by default. Add `-a` to apply an update,
 then reboot `pi4`.
+
+## WireGuard
+
+`wg0` (`modules/hosts/pi4-wireguard.nix`) has one peer, the work laptop at
+`10.100.0.2`. Both of pi4's keys live only on pi4, in `/var/lib/wireguard`,
+and aren't in the repo or any backup:
+
+- `wg0.key`: pi4's private key. `generatePrivateKeyFile` creates it if it's
+  missing. Show the public key with `wg show wg0 public-key`.
+- `work-laptop.psk`: the preshared key for the laptop, made with
+  `wg genpsk`. It adds a symmetric layer to the handshake, so recorded
+  traffic stays safe even if X25519 is broken later.
+
+The laptop's `/etc/wireguard/wg0.conf` has pi4's public key and the same
+preshared key in its `[Peer]` section. After a reinstall of pi4, or to
+change the preshared key:
+
+```
+install -d -m 0700 /var/lib/wireguard
+(umask 077; wg genpsk > /var/lib/wireguard/work-laptop.psk)
+systemctl restart wg-quick-wg0
+wg show wg0 public-key
+```
+
+Then put the new public key and preshared key into the laptop's config.
+Test from outside the LAN: on a phone hotspot, turn the phone's own Wi-Fi
+off, or it shares the home connection and the test never leaves the LAN.

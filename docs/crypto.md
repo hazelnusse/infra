@@ -20,12 +20,13 @@ this stack can meet that, so:
 
 ## Where it stands
 
-| Area                            | Uses                                                              | Notes                                                                                |
-| ------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| sops secrets (`secrets/*.yaml`) | age ML-KEM-768 + X25519 hybrid recipients; AES-256-GCM for values | Old versions in git history are X25519 only, so their values are rotated (see below) |
-| LUKS (librem, p14s, nuc)        | aes-xts-plain64, 512-bit key (AES-256); argon2id                  | —                                                                                    |
-| restic backup data              | AES-256-CTR + Poly1305-AES; scrypt                                | —                                                                                    |
-| Tang (pi4)                      | P-521                                                             | CNSA 1.0                                                                             |
+| Area                            | Uses                                                              | Notes                                                                                   |
+| ------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| sops secrets (`secrets/*.yaml`) | age ML-KEM-768 + X25519 hybrid recipients; AES-256-GCM for values | Old versions in git history are X25519 only, so their values are rotated (see below)    |
+| LUKS (librem, p14s, nuc)        | aes-xts-plain64, 512-bit key (AES-256); argon2id                  | —                                                                                       |
+| restic backup data              | AES-256-CTR + Poly1305-AES; scrypt                                | —                                                                                       |
+| Tang (pi4)                      | P-521                                                             | CNSA 1.0                                                                                |
+| WireGuard (pi4 ↔ work laptop)   | X25519 + ChaCha20-Poly1305, plus a 256-bit preshared key          | The preshared key protects recorded traffic if X25519 is broken; keys stay on the hosts |
 
 ### sops history
 
@@ -38,7 +39,7 @@ keys. Secrets still holding a value from before the switch:
   which are identifiers rather than secrets, `restic-password`,
   `pocket-id-encryption-key`, `cloudflare-api-token` and the four
   `*-oidc-secret`s
-- `secrets/pi4.yaml`: all
+- `secrets/pi4.yaml`: `root-password-hash` and `adguard-admin-password-hash`
 
 The restic password was changed with `restic key add` and `key remove`,
 which keeps the repository's master key. No Storage Box snapshot holds
@@ -47,3 +48,4 @@ afterwards.
 
 The Storage Box SSH key left sops: librem now keeps its own key on disk
 (see `docs/homelab.md`), and the box no longer accepts the old one.
+pi4's WireGuard private key left sops the same way (see `docs/pi4.md`).

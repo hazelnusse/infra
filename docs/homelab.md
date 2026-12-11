@@ -242,8 +242,10 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
 
 - **Retention.** 7 daily, 5 weekly and 12 monthly snapshots. Each run also
   checks the repository and reads 5% of the stored data back.
-- **Ransomware protection.** The Storage Box takes its own daily snapshots
-  (Hetzner console → Storage Box → Snapshots), which librem's key can't delete.
+- **Ransomware protection.** The Storage Box takes its own snapshots daily
+  at 14:00 UTC, after the backup (Hetzner console → Storage Box →
+  Snapshots), which librem's key can't delete. "Display snapshot
+  directory" stays off, so librem can't see them over SFTP.
   If the restic repository is ever wiped or encrypted by an attacker, restore
   the whole `restic/` directory from one of those snapshots first.
 

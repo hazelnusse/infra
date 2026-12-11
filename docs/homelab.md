@@ -202,8 +202,22 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
 - **Encryption.** restic encrypts on librem with `restic-password`. That
   password is in sops **and in Bitwarden**. Without it the backups can't be
   read.
-- **Access.** librem logs in with `storagebox-ssh-key`, a dedicated key from
-  sops. The box's host key is pinned in `programs.ssh.knownHosts`.
+- **Access.** librem logs in with its own key,
+  `/var/lib/restic-storagebox/id_ed25519`. It was made on librem, never
+  leaves it and isn't in the repo or the backups. The box's host key is
+  pinned in `programs.ssh.knownHosts`. The box's `.ssh/authorized_keys`
+  holds the public key twice, in OpenSSH and RFC4716 format.
+- **After a reinstall.** librem needs a new key before backups work again:
+
+  ```
+  install -d -m 0700 /var/lib/restic-storagebox
+  ssh-keygen -t ed25519 -N "" -C librem-restic-host \
+    -f /var/lib/restic-storagebox/id_ed25519
+  ```
+
+  Then add its public key to the box, using the Hetzner console or another
+  key the box already accepts, as in "Restoring from another machine".
+
 - **SQLite.** Copying a database file while the app writes to it can give a
   corrupt backup. So before each run, `homelab.backupPrepareCommand` copies
   every listed database with `sqlite3 .backup` into `/var/backup/sqlite/`

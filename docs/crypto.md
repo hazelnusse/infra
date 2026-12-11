@@ -42,3 +42,6 @@ keys. Secrets still holding a value from before the switch:
 The restic password was changed with `restic key add` and `key remove`,
 which keeps the repository's master key. The Storage Box's own snapshots
 still hold the old key file until they expire.
+
+The Storage Box SSH key left sops: librem now keeps its own key on disk
+(see `docs/homelab.md`), and the box no longer accepts the old one.

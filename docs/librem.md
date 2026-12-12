@@ -44,8 +44,9 @@ At boot the initrd:
 
 If Tang never answers, the passphrase prompt appears instead.
 
-The initrd also runs an SSH server on port 2222, with its own host key separate
-from the main system's. To unlock manually:
+The initrd also runs an SSH server on port 2222, with its own host keys
+(ML-DSA-44 + Ed25519, and Ed25519) separate from the main system's. To
+unlock manually:
 
 ```
 ssh -t -p 2222 root@192.168.50.42 \
@@ -112,7 +113,10 @@ help if `pi4` is taken along with it.
    `sudo passwd root`, then `ssh-copy-id root@<ip>` from the p14s.
 3. Put the extra files in place:
    - Host keys go under a staging directory (`<dir>/etc/ssh/` and
-     `<dir>/etc/secrets/initrd/`).
+     `<dir>/etc/secrets/initrd/`). The initrd needs both
+     `ssh_host_mldsa44_ed25519_key` and `ssh_host_ed25519_key`
+     (`ssh-keygen -t mldsa44-ed25519` and `-t ed25519`), or the bootloader
+     install fails.
    - The sops key goes in `<dir>/var/lib/sops-nix/key.txt`. Its public key
      (`age-keygen -y`) must match `&librem` in `.sops.yaml`.
    - If you generate a new sops key, update `.sops.yaml` and re-encrypt

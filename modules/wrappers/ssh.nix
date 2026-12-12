@@ -27,16 +27,26 @@
         package = lib.mkDefault pkgs.openssh;
         constructFiles.sshconfig = {
           relPath = "config";
-          content = lib.concatStringsSep "\n" (
-            lib.mapAttrsToList (
-              name: h:
-              ''
-                Host ${name}
-                  HostName ${h.hostname}
-              ''
-              + lib.optionalString (h.user != null) "  User ${h.user}\n"
-            ) config.hosts
-          );
+          content =
+            lib.concatStringsSep "\n" (
+              lib.mapAttrsToList (
+                name: h:
+                ''
+                  Host ${name}
+                    HostName ${h.hostname}
+                ''
+                + lib.optionalString (h.user != null) "  User ${h.user}\n"
+              ) config.hosts
+            )
+            + ''
+
+              Host pi4 ${config.hosts.pi4.hostname}
+                Ciphers ^chacha20-poly1305@openssh.com
+
+              Host *
+                Ciphers ^aes256-gcm@openssh.com
+                HostKeyAlgorithms ^ssh-mldsa44-ed25519
+            '';
         };
         flags."-F" = config.constructFiles.sshconfig.path;
         wrapperVariants.scp = { };

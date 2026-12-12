@@ -20,15 +20,16 @@ this stack can meet that, so:
 
 ## Where it stands
 
-| Area                             | Uses                                                               | Notes                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| sops secrets (`secrets/*.yaml`)  | age ML-KEM-768 + X25519 hybrid recipients; AES-256-GCM for values  | Old versions in git history are X25519 only, so their values are rotated (see below)    |
-| LUKS (librem, p14s, nuc)         | aes-xts-plain64, 512-bit key (AES-256); argon2id                   | —                                                                                       |
-| restic backup data               | AES-256-CTR + Poly1305-AES; scrypt                                 | —                                                                                       |
-| Caddy TLS (librem)               | TLS 1.3 only; X25519MLKEM768 first, classical groups still allowed | Hybrid only once Android apps using the OS TLS stack offer it (Immich, Home Assistant)  |
-| Certificate (`*.dlpeterson.com`) | ECDSA P-384 leaf, P-384 chain to ISRG Root X2                      | CNSA 1.0; Let's Encrypt adds an RSA cross-sign from ISRG Root X1 for older clients      |
-| Tang (pi4)                       | P-521                                                              | CNSA 1.0                                                                                |
-| WireGuard (pi4 ↔ work laptop)    | X25519 + ChaCha20-Poly1305, plus a 256-bit preshared key           | The preshared key protects recorded traffic if X25519 is broken; keys stay on the hosts |
+| Area                             | Uses                                                                                                                             | Notes                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| sops secrets (`secrets/*.yaml`)  | age ML-KEM-768 + X25519 hybrid recipients; AES-256-GCM for values                                                                | Old versions in git history are X25519 only, so their values are rotated (see below)                          |
+| LUKS (librem, p14s, nuc)         | aes-xts-plain64, 512-bit key (AES-256); argon2id                                                                                 | —                                                                                                             |
+| restic backup data               | AES-256-CTR + Poly1305-AES; scrypt                                                                                               | —                                                                                                             |
+| Caddy TLS (librem)               | TLS 1.3 only; X25519MLKEM768 first, classical groups still allowed                                                               | Hybrid only once Android apps using the OS TLS stack offer it (Immich, Home Assistant)                        |
+| Certificate (`*.dlpeterson.com`) | ECDSA P-384 leaf, P-384 chain to ISRG Root X2                                                                                    | CNSA 1.0; Let's Encrypt adds an RSA cross-sign from ISRG Root X1 for older clients                            |
+| SSH (all hosts, librem initrd)   | Key exchange only mlkem768x25519 or sntrup761x25519; AES-256-GCM or ChaCha20-Poly1305; host keys ML-DSA-44 + Ed25519 and Ed25519 | The p14s client prefers AES-256-GCM (ChaCha20 for pi4, which has no AES instructions) and the ML-DSA host key |
+| Tang (pi4)                       | P-521                                                                                                                            | CNSA 1.0                                                                                                      |
+| WireGuard (pi4 ↔ work laptop)    | X25519 + ChaCha20-Poly1305, plus a 256-bit preshared key                                                                         | The preshared key protects recorded traffic if X25519 is broken; keys stay on the hosts                       |
 
 ### sops history
 

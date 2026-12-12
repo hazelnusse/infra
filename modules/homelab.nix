@@ -22,6 +22,11 @@
         @outside not remote_ip ${lib.concatStringsSep " " cfg.trustedNetworks}
         abort @outside
       '';
+      tlsPolicy = ''
+        tls {
+          protocols tls1.3
+        }
+      '';
       indexPage = pkgs.writeTextDir "index.html" ''
         <!doctype html>
         <html lang="en">
@@ -175,6 +180,7 @@
             domain = cfg.domain;
             extraDomainNames = [ "*.${cfg.domain}" ];
             dnsProvider = "cloudflare";
+            keyType = "ec384";
             environmentFile = cfg.acme.credentialsFile;
             group = config.services.caddy.group;
             server = lib.mkIf cfg.acme.staging "https://acme-staging-v02.api.letsencrypt.org/directory";
@@ -187,6 +193,7 @@
             ${fqdn "home"} = {
               useACMEHost = cfg.domain;
               extraConfig = ''
+                ${tlsPolicy}
                 ${privateOnly}
                 root * ${indexPage}
                 file_server
@@ -199,6 +206,7 @@
               lib.nameValuePair (fqdn s.subdomain) {
                 useACMEHost = cfg.domain;
                 extraConfig = ''
+                  ${tlsPolicy}
                   ${lib.optionalString (!s.public) privateOnly}
                   reverse_proxy 127.0.0.1:${toString s.port}
                 '';

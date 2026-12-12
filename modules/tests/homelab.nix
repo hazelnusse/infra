@@ -97,6 +97,13 @@ in
                   about = get(server, "mealie.example.test", "/api/app/about")
                   assert '"production":true' in about, about
 
+              with subtest("Caddy speaks only TLS 1.3, with the hybrid group first"):
+                  url = "--resolve id.example.test:443:127.0.0.1 https://id.example.test/"
+                  server.fail(f"curl -sk --tlsv1.2 --tls-max 1.2 {url}")
+                  out = server.succeed(f"curl -skv --tlsv1.3 -o /dev/null {url} 2>&1")
+                  assert "TLSv1.3" in out, out
+                  assert "X25519MLKEM768" in out, out
+
               with subtest("Mealie refuses password logins"):
                   login = "-d username=changeme@example.com -d password=MyPassword"
                   server.succeed(f"curl -sf {login} http://127.0.0.1:9000/api/auth/token")

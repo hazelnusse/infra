@@ -15,9 +15,12 @@ framework is `modules/homelab.nix`, and librem's settings are in
   - `LEGO_DNS_PROPAGATION_WAIT=60s` turns off lego's own propagation checks.
     The router's DNS Director would answer them from AdGuard's cache.
   - The `acme-renew-dlpeterson.com` timer renews the certificate.
+  - Its key is ECDSA P-384 (`keyType = "ec384"`). Changing the key type makes
+    the next deploy order a new certificate, which takes about 2 minutes.
 - **Routing.** Caddy has one virtual host per service, each a `reverse_proxy` to
   `127.0.0.1:<port>`. It also serves `home.dlpeterson.com`, an index page
-  generated from the list of services.
+  generated from the list of services. Every virtual host accepts TLS 1.3
+  only; see `docs/crypto.md`.
 - **Names.** On the LAN, AdGuard Home on `pi4` rewrites every private
   homelab name (`homelab.privateHostNames`) to `librem`
   (`modules/hosts/pi4-adguardhome.nix` reads them from librem's

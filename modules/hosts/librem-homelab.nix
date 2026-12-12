@@ -23,10 +23,8 @@ in
       };
 
       sops.secrets.cloudflare-api-token = { };
-      sops.secrets.acme-email = { };
       sops.templates."acme-cloudflare.env".content = ''
         CF_DNS_API_TOKEN=${config.sops.placeholder.cloudflare-api-token}
-        LEGO_EMAIL=${config.sops.placeholder.acme-email}
         LEGO_DNS_PROPAGATION_WAIT=60s
       '';
 

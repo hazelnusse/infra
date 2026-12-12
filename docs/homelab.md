@@ -9,9 +9,14 @@ framework is `modules/homelab.nix`, and librem's settings are in
 - **Certificate.** One Let's Encrypt certificate covers `dlpeterson.com` and
   `*.dlpeterson.com`. `security.acme` obtains it with the Cloudflare DNS-01
   challenge, so no app has to be reachable from the internet.
-  - The `acme-cloudflare.env` sops template supplies `CF_DNS_API_TOKEN` and the
-    contact address `LEGO_EMAIL`. The address stays in sops so it isn't
-    published in this repo.
+  - The `acme-cloudflare.env` sops template supplies `CF_DNS_API_TOKEN`.
+  - The Let's Encrypt account has no contact email; Let's Encrypt no longer
+    sends expiry mail. Don't add one through `LEGO_EMAIL`: the NixOS module
+    finds the account key by the email in the Nix config, so an email it
+    doesn't know makes every run force a new certificate, and that runs into
+    Let's Encrypt's limit of 5 per week for the same names.
+  - A manual run (`systemctl start acme-order-renew-dlpeterson.com`) should
+    do nothing until about 30 days before expiry.
   - `LEGO_DNS_PROPAGATION_WAIT=60s` turns off lego's own propagation checks.
     The router's DNS Director would answer them from AdGuard's cache.
   - The `acme-renew-dlpeterson.com` timer renews the certificate.

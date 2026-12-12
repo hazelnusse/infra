@@ -37,9 +37,10 @@ Every past version of `secrets/*.yaml` is public and was encrypted only to
 X25519. Re-encrypting doesn't change those versions, so a secret is only
 safe from them once its value has been changed after the switch to hybrid
 keys. Every secret has been changed since the switch (December 2026),
-except `acme-email` and `withings-sync-env` in `secrets/librem.yaml`. Those
-are identifiers rather than secrets, so their history only exposes who
-the accounts belong to.
+except `withings-sync-env` in `secrets/librem.yaml`. It is an identifier
+rather than a secret, so its history only exposes who the account belongs
+to. The old `acme-email` secret was removed rather than changed: the Let's
+Encrypt account no longer has an email.
 
 The root passwords and the AdGuard admin password are now yescrypt and
 bcrypt hashes of new passwords.

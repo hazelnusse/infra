@@ -63,7 +63,7 @@
         acme = {
           credentialsFile = lib.mkOption {
             type = lib.types.path;
-            description = "Environment file with CF_DNS_API_TOKEN for DNS-01 and LEGO_EMAIL.";
+            description = "Environment file with CF_DNS_API_TOKEN for DNS-01.";
           };
           staging = lib.mkEnableOption "the Let's Encrypt staging server";
         };

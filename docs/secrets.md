@@ -98,7 +98,7 @@ your own devices. (Done: the `AGE-SECRET-KEY-PQ-1…` line in
 Bitwarden isn't integrated with sops-nix in any automated way — it's just
 where you look up a secret's plaintext value before typing it into
 `sops edit`/`sops <file>`. For a password specifically, hash it first
-(`nix shell nixpkgs#mkpasswd --command mkpasswd -m sha-512`, entered
+(`nix shell nixpkgs#mkpasswd --command mkpasswd -m yescrypt`, entered
 interactively so the plaintext never lands in shell history) and paste the
 resulting hash, not the plaintext, if the consumer expects a
 `hashedPasswordFile`-style value — that's how `pi4`'s root password is

@@ -33,13 +33,13 @@ this stack can meet that, so:
 Every past version of `secrets/*.yaml` is public and was encrypted only to
 X25519. Re-encrypting doesn't change those versions, so a secret is only
 safe from them once its value has been changed after the switch to hybrid
-keys. Secrets still holding a value from before the switch:
+keys. Every secret has been changed since the switch (December 2026),
+except `acme-email` and `withings-sync-env` in `secrets/librem.yaml`. Those
+are identifiers rather than secrets, so their history only exposes who
+the accounts belong to.
 
-- `secrets/librem.yaml`: all except `acme-email` and `withings-sync-env`,
-  which are identifiers rather than secrets, `restic-password`,
-  `pocket-id-encryption-key`, `cloudflare-api-token` and the four
-  `*-oidc-secret`s
-- `secrets/pi4.yaml`: `root-password-hash` and `adguard-admin-password-hash`
+The root passwords and the AdGuard admin password are now yescrypt and
+bcrypt hashes of new passwords.
 
 The restic password was changed with `restic key add` and `key remove`,
 which keeps the repository's master key. No Storage Box snapshot holds

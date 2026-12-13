@@ -235,6 +235,14 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
   leaves it and isn't in the repo or the backups. The box's host key is
   pinned in `programs.ssh.knownHosts`. The box's `.ssh/authorized_keys`
   holds the public key twice, in OpenSSH and RFC4716 format.
+  A `Host` block for the box in `/etc/ssh/ssh_config` sets its port, key
+  and algorithms; restic runs plain `ssh`, which reads it. It allows only
+  post-quantum hybrid key exchange and AES-256-GCM (see `docs/crypto.md`).
+  If backups start failing with "no matching key exchange method", Hetzner
+  has changed what the box offers: check with
+  `ssh -F /etc/ssh/ssh_config -vv <user>@<box>` (the `ssh` on `PATH` is
+  this repo's wrapper, which reads only its own config) and update the
+  block.
 - **After a reinstall.** librem needs a new key before backups work again:
 
   ```

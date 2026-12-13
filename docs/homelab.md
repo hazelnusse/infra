@@ -181,9 +181,12 @@ self-registration are off.
   (it runs as a dynamic user): `server-files/account.sqlite` for users, and
   per budget a `file-<id>.blob` snapshot plus a `group-<id>.sqlite` of later
   changes.
-  Actual only accepted RS256-signed ID tokens, so
-  `modules/patches/actual-id-token-alg.patch` makes it use the algorithm
-  Pocket ID advertises. Drop the patch once Actual ships the fix.
+  Actual only accepts RS256-signed ID tokens
+  ([actualbudget/actual#6524](https://github.com/actualbudget/actual/issues/6524)).
+  `modules/patches/actual-id-token-alg.patch` is the server part of the open
+  fix, [actualbudget/actual#9608](https://github.com/actualbudget/actual/pull/9608),
+  which makes it use the algorithm Pocket ID advertises. Drop the patch once a
+  release with that fix reaches nixpkgs.
 - **Mealie** (`https://mealie.dlpeterson.com`, `modules/mealie.nix`): recipes
   and meal plans. Callback `/login`. Members of `family` get an account on
   first sign-in, and members of `admins` become Mealie admins. Its secret

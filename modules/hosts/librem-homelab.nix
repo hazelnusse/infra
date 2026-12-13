@@ -35,6 +35,15 @@ in
         publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIICf9svRenC/PLKIL9nk6K/pxQgoiFC41wTNvoIncOxs";
       };
 
+      programs.ssh.extraConfig = ''
+        Host ${storageBox}
+          Port 23
+          IdentityFile /var/lib/restic-storagebox/id_ed25519
+          IdentitiesOnly yes
+          KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
+          Ciphers aes256-gcm@openssh.com
+      '';
+
       services.restic.backups.storagebox = {
         repository = "sftp:${storageBoxUser}@${storageBox}:restic/librem";
         passwordFile = config.sops.secrets.restic-password.path;
@@ -42,9 +51,6 @@ in
         paths = config.homelab.allBackupPaths;
         exclude = config.homelab.backupExclude;
         backupPrepareCommand = config.homelab.backupPrepareCommand;
-        extraOptions = [
-          "sftp.command='ssh -p 23 -i /var/lib/restic-storagebox/id_ed25519 -o IdentitiesOnly=yes ${storageBoxUser}@${storageBox} -s sftp'"
-        ];
         timerConfig = {
           OnCalendar = "03:00";
           RandomizedDelaySec = "30m";

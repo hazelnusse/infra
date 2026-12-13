@@ -1,6 +1,6 @@
 {
   flake.modules.nixos.actual =
-    { config, ... }:
+    { config, pkgs, ... }:
     let
       port = 5006;
       inherit (config.homelab) domain;
@@ -9,6 +9,9 @@
     {
       services.actual = {
         enable = true;
+        package = pkgs.actual-server.overrideAttrs (old: {
+          patches = (old.patches or [ ]) ++ [ ./patches/actual-id-token-alg.patch ];
+        });
         settings = {
           hostname = "127.0.0.1";
           inherit port;

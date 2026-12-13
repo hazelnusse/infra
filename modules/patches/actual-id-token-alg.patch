@@ -1,0 +1,62 @@
+diff -ru a/packages/sync-server/src/accounts/openid.test.ts b/packages/sync-server/src/accounts/openid.test.ts
+--- a/packages/sync-server/src/accounts/openid.test.ts
++++ b/packages/sync-server/src/accounts/openid.test.ts
+@@ -5,7 +5,11 @@
+ 
+ import { getAccountDb } from '#account-db';
+ 
+-import { loginWithOpenIdFinalize, loginWithOpenIdSetup } from './openid';
++import {
++  getIdTokenSigningAlg,
++  loginWithOpenIdFinalize,
++  loginWithOpenIdSetup,
++} from './openid';
+ 
+ const provider = vi.hoisted(() => ({
+   callback: vi.fn(),
+@@ -91,3 +95,18 @@
+     }
+   },
+ );
++
++it.each([
++  [undefined, 'RS256'],
++  [[], 'RS256'],
++  [['RS256'], 'RS256'],
++  [['ES384', 'RS256'], 'RS256'],
++  [['ES384'], 'ES384'],
++  [['none', 'ES256'], 'ES256'],
++  [['none'], 'RS256'],
++])(
++  'expects an ID token signed with the provider algorithm (%j)',
++  (supportedAlgs, expected) => {
++    expect(getIdTokenSigningAlg(supportedAlgs)).toBe(expected);
++  },
++);
+diff -ru a/packages/sync-server/src/accounts/openid.ts b/packages/sync-server/src/accounts/openid.ts
+--- a/packages/sync-server/src/accounts/openid.ts
++++ b/packages/sync-server/src/accounts/openid.ts
+@@ -79,6 +79,13 @@
+   return {};
+ }
+ 
++export function getIdTokenSigningAlg(supportedAlgs: unknown): string {
++  if (!Array.isArray(supportedAlgs) || supportedAlgs.includes('RS256')) {
++    return 'RS256';
++  }
++  return supportedAlgs.find(alg => alg !== 'none') ?? 'RS256';
++}
++
+ async function setupOpenIdClient(configParameter) {
+   const issuer =
+     typeof configParameter.issuer === 'string'
+@@ -98,6 +105,9 @@
+       configParameter.server_hostname,
+     ).toString(),
+     validate_id_token: true,
++    id_token_signed_response_alg: getIdTokenSigningAlg(
++      issuer.metadata?.id_token_signing_alg_values_supported,
++    ),
+   });
+ 
+   return client;

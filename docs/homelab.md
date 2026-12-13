@@ -90,6 +90,20 @@ registration.
   also in Bitwarden. Without it, a restored database is useless.
 - Groups: `admins`, `family`, `friends`. Each app's OIDC client in Pocket ID
   lists the groups allowed to use it.
+- It signs ID tokens with an ES384 (P-384) key kept in its database. Any new
+  app must accept ES384 ID tokens (Actual needed a patch). To replace the key,
+  run this on librem with Pocket ID stopped, then start it and restart
+  `headscale`, `homebox` and `mealie`, which read the algorithm only at
+  startup:
+  ```
+  start=$(systemctl show pocket-id -p ExecStart | grep -o '/nix/store/[^ ;]*')
+  systemd-run --wait --pipe --collect -p User=pocket-id \
+    -p WorkingDirectory=/var/lib/pocket-id \
+    -p EnvironmentFile=$(systemctl show pocket-id -p EnvironmentFiles \
+      | grep -o '/nix/store/[^ ]*env-vars') \
+    -p LoadCredential=ENCRYPTION_KEY_FILE:/run/secrets/pocket-id-encryption-key \
+    bash -c "$(sed 's/^exec .*pocket-id$/& key-rotate --alg ES384 --yes/' $start)"
+  ```
 - **Invite someone:** Administration → Users → add the user and their groups.
   Then send them a one-time login link (the user's ⋯ menu), so they can
   register a passkey. Encourage a second passkey (for example, phone and
@@ -167,6 +181,9 @@ self-registration are off.
   (it runs as a dynamic user): `server-files/account.sqlite` for users, and
   per budget a `file-<id>.blob` snapshot plus a `group-<id>.sqlite` of later
   changes.
+  Actual only accepted RS256-signed ID tokens, so
+  `modules/patches/actual-id-token-alg.patch` makes it use the algorithm
+  Pocket ID advertises. Drop the patch once Actual ships the fix.
 - **Mealie** (`https://mealie.dlpeterson.com`, `modules/mealie.nix`): recipes
   and meal plans. Callback `/login`. Members of `family` get an account on
   first sign-in, and members of `admins` become Mealie admins. Its secret

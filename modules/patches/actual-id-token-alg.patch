@@ -1,62 +1,164 @@
-diff -ru a/packages/sync-server/src/accounts/openid.test.ts b/packages/sync-server/src/accounts/openid.test.ts
+diff --git a/packages/sync-server/src/accounts/openid.test.ts b/packages/sync-server/src/accounts/openid.test.ts
+index 62588df1..58fa5c9b 100644
 --- a/packages/sync-server/src/accounts/openid.test.ts
 +++ b/packages/sync-server/src/accounts/openid.test.ts
-@@ -5,7 +5,11 @@
- 
- import { getAccountDb } from '#account-db';
- 
--import { loginWithOpenIdFinalize, loginWithOpenIdSetup } from './openid';
-+import {
-+  getIdTokenSigningAlg,
-+  loginWithOpenIdFinalize,
-+  loginWithOpenIdSetup,
-+} from './openid';
- 
+@@ -10,22 +10,34 @@ import { loginWithOpenIdFinalize, loginWithOpenIdSetup } from './openid';
  const provider = vi.hoisted(() => ({
    callback: vi.fn(),
-@@ -91,3 +95,18 @@
+   userinfo: vi.fn(),
++  clientCreated: vi.fn(),
++  metadata: {} as Record<string, unknown>,
+ }));
+ 
+ vi.mock('openid-client', async importOriginal => {
+   const actual = await importOriginal<typeof OpenIdClient>();
+   class Client {
+     redirect_uris = ['https://actual.example/openid/callback'];
++    constructor(options: Record<string, unknown>) {
++      provider.clientCreated(options);
++    }
+     callback = provider.callback;
+     userinfo = provider.userinfo;
+     authorizationUrl(params: Record<string, string>) {
+       return `https://identity.example/authorize?${new URLSearchParams(params).toString()}`;
+     }
+   }
+-  return { ...actual, Issuer: { discover: async () => ({ Client }) } };
++  return {
++    ...actual,
++    Issuer: {
++      discover: async () => ({ Client, metadata: provider.metadata }),
++    },
++  };
+ });
+ 
+ beforeEach(() => {
++  provider.metadata = {};
++  provider.clientCreated.mockReset();
+   getAccountDb().mutate("DELETE FROM sessions WHERE auth_method = 'openid'");
+   getAccountDb().mutate(
+     'INSERT INTO auth (method, active, extra_data) VALUES (?, 1, ?)',
+@@ -91,3 +103,69 @@ it.each(['', 'actual:*', 'actual-sensitive:openid'])(
      }
    },
  );
 +
 +it.each([
-+  [undefined, 'RS256'],
-+  [[], 'RS256'],
-+  [['RS256'], 'RS256'],
-+  [['ES384', 'RS256'], 'RS256'],
-+  [['ES384'], 'ES384'],
-+  [['none', 'ES256'], 'ES256'],
-+  [['none'], 'RS256'],
++  ['the provider does not list algorithms', undefined, 'RS256'],
++  ['the provider lists only RS256', ['RS256'], 'RS256'],
++  [
++    'the provider lists RS256 after another algorithm',
++    ['ES256', 'RS256'],
++    'RS256',
++  ],
++  ['the provider lists only ES256', ['ES256'], 'ES256'],
++  ['the provider lists only EdDSA', ['EdDSA'], 'EdDSA'],
++  [
++    'the provider lists several non-RS256 algorithms',
++    ['ES384', 'ES256'],
++    'ES384',
++  ],
++  ['the provider lists only none', ['none'], 'RS256'],
++  ['the provider lists none and ES256', ['none', 'ES256'], 'ES256'],
 +])(
-+  'expects an ID token signed with the provider algorithm (%j)',
-+  (supportedAlgs, expected) => {
-+    expect(getIdTokenSigningAlg(supportedAlgs)).toBe(expected);
++  'signs ID tokens with the right algorithm when %s',
++  async (_name, algs, expected) => {
++    provider.metadata = algs
++      ? { id_token_signing_alg_values_supported: algs }
++      : {};
++
++    const result = await loginWithOpenIdSetup('https://actual.example');
++
++    expect(result.error).toBeUndefined();
++    expect(provider.clientCreated).toHaveBeenCalledWith(
++      expect.objectContaining({ id_token_signed_response_alg: expected }),
++    );
 +  },
 +);
-diff -ru a/packages/sync-server/src/accounts/openid.ts b/packages/sync-server/src/accounts/openid.ts
++
++it.each([
++  ['both algorithms are advertised', ['RS256', 'ES256'], 'ES256', 'ES256'],
++  ['only RS256 is advertised', ['RS256'], 'EdDSA', 'EdDSA'],
++  ['the provider lists no algorithms', undefined, 'ES384', 'ES384'],
++  ['the override is empty', ['RS256', 'ES256'], '', 'RS256'],
++])(
++  'uses the configured ID token algorithm when %s',
++  async (_name, algs, override, expected) => {
++    provider.metadata = algs
++      ? { id_token_signing_alg_values_supported: algs }
++      : {};
++    getAccountDb().mutate(
++      "UPDATE auth SET extra_data = ? WHERE method = 'openid'",
++      [
++        JSON.stringify({
++          issuer: 'https://identity.example',
++          client_id: 'client',
++          client_secret: 'secret',
++          server_hostname: 'https://actual.example',
++          id_token_signed_response_alg: override,
++        }),
++      ],
++    );
++
++    const result = await loginWithOpenIdSetup('https://actual.example');
++
++    expect(result.error).toBeUndefined();
++    expect(provider.clientCreated).toHaveBeenCalledWith(
++      expect.objectContaining({ id_token_signed_response_alg: expected }),
++    );
++  },
++);
+diff --git a/packages/sync-server/src/accounts/openid.ts b/packages/sync-server/src/accounts/openid.ts
+index 14a0ecc5..8cd148bc 100644
 --- a/packages/sync-server/src/accounts/openid.ts
 +++ b/packages/sync-server/src/accounts/openid.ts
-@@ -79,6 +79,13 @@
+@@ -79,6 +79,22 @@ export async function bootstrapOpenId(configParameter: ConfigParameter) {
    return {};
  }
  
-+export function getIdTokenSigningAlg(supportedAlgs: unknown): string {
-+  if (!Array.isArray(supportedAlgs) || supportedAlgs.includes('RS256')) {
++// openid-client expects RS256 unless the client says otherwise, so a provider
++// that signs ID tokens with another algorithm (ES256, EdDSA, ...) is rejected.
++// Keep RS256 whenever the provider offers it, so existing setups do not change,
++// and otherwise use the first algorithm it advertises.
++export function pickIdTokenSignedResponseAlg(issuer: Issuer): string {
++  const supported = issuer.metadata.id_token_signing_alg_values_supported;
++  if (!Array.isArray(supported)) {
 +    return 'RS256';
 +  }
-+  return supportedAlgs.find(alg => alg !== 'none') ?? 'RS256';
++  const signed = supported.filter(alg => alg !== 'none');
++  if (signed.length === 0 || signed.includes('RS256')) {
++    return 'RS256';
++  }
++  return signed[0];
 +}
 +
  async function setupOpenIdClient(configParameter) {
    const issuer =
      typeof configParameter.issuer === 'string'
-@@ -98,6 +105,9 @@
+@@ -98,6 +114,9 @@ async function setupOpenIdClient(configParameter) {
        configParameter.server_hostname,
      ).toString(),
      validate_id_token: true,
-+    id_token_signed_response_alg: getIdTokenSigningAlg(
-+      issuer.metadata?.id_token_signing_alg_values_supported,
-+    ),
++    id_token_signed_response_alg:
++      configParameter.id_token_signed_response_alg ||
++      pickIdTokenSignedResponseAlg(issuer),
    });
  
    return client;
+diff --git a/packages/sync-server/src/load-config.js b/packages/sync-server/src/load-config.js
+index 19282190..1b2f19ae 100644
+--- a/packages/sync-server/src/load-config.js
++++ b/packages/sync-server/src/load-config.js
+@@ -271,6 +271,12 @@ const configSchema = convict({
+       default: '',
+       env: 'ACTUAL_OPENID_SERVER_HOSTNAME',
+     },
++    id_token_signed_response_alg: {
++      doc: 'Algorithm the provider signs ID tokens with. Empty means read it from the provider discovery document.',
++      format: String,
++      default: '',
++      env: 'ACTUAL_OPENID_ID_TOKEN_SIGNED_RESPONSE_ALG',
++    },
+     authMethod: {
+       doc: 'OpenID authentication method.',
+       format: ['openid', 'oauth2'],

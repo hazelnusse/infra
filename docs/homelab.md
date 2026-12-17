@@ -104,10 +104,18 @@ registration.
     -p LoadCredential=ENCRYPTION_KEY_FILE:/run/secrets/pocket-id-encryption-key \
     bash -c "$(sed 's/^exec .*pocket-id$/& key-rotate --alg ES384 --yes/' $start)"
   ```
-- **Invite someone:** Administration → Users → add the user and their groups.
-  Then send them a one-time login link (the user's ⋯ menu), so they can
-  register a passkey. Encourage a second passkey (for example, phone and
-  laptop), because there is no password to fall back on.
+- **Invite someone:** Administration → Users → add the user with an email
+  address (Mealie matches accounts by email), then add them to a group
+  under User Groups (usually `family`). Without a group allowed by an
+  app's client, Pocket ID refuses that app with "You are not allowed to
+  access this service". Then send them a one-time login link (the user's ⋯
+  menu). It works once, so they should open it in Safari, Chrome or
+  another full browser: in-app browsers such as Telegram's cancel the
+  passkey prompt. If anything fails, make a new link.
+- **Passkeys:** one synced passkey (Bitwarden, iCloud Keychain, Google
+  Password Manager) covers all of a person's devices. Someone whose
+  passkey lives on a single device should add a second one. Either way,
+  a new one-time login link lets them register a passkey again.
 
 **Headscale** (`https://hs.dlpeterson.com`, `modules/headscale.nix`,
 `modules/hosts/librem-headscale.nix`) coordinates the tailnet. Devices use the

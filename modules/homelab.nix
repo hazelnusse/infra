@@ -11,12 +11,20 @@
       services = lib.attrValues cfg.services;
       fqdn = sub: "${sub}.${cfg.domain}";
       sqliteDumpDir = "/var/backup/sqlite";
+      postgresDumpDir = "/var/backup/postgres";
       sqliteDumps = lib.concatMap (
         s:
         map (db: {
           inherit db;
           prefix = "${sqliteDumpDir}/${s.name}-";
         }) s.sqliteDatabases
+      ) services;
+      postgresDumps = lib.concatMap (
+        s:
+        map (db: {
+          inherit db;
+          file = "${postgresDumpDir}/${s.name}-${db}.dump";
+        }) s.postgresDatabases
       ) services;
       privateOnly = ''
         @outside not remote_ip ${lib.concatStringsSep " " cfg.trustedNetworks}
@@ -99,6 +107,16 @@
                     default = [ ];
                     description = "SQLite databases backed up through a .backup copy instead of the live file. Shell globs are allowed.";
                   };
+                  postgresDatabases = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                    description = "PostgreSQL databases backed up through a pg_dump instead of the live data directory.";
+                  };
+                  backupExclude = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                    description = "Paths under backupPaths left out of the backup.";
+                  };
                 };
               }
             )
@@ -131,12 +149,12 @@
         backupExclude = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           readOnly = true;
-          description = "Live SQLite files, which are backed up through their copies.";
+          description = "Live database files, which are backed up through their copies, and every service's backupExclude.";
         };
         backupPrepareCommand = lib.mkOption {
           type = lib.types.lines;
           readOnly = true;
-          description = "Script that copies every SQLite database consistently.";
+          description = "Script that copies every SQLite and PostgreSQL database consistently.";
         };
       };
 
@@ -156,13 +174,17 @@
           cfg.backupPaths
           ++ lib.concatMap (s: s.backupPaths) services
           ++ lib.optional (sqliteDumps != [ ]) sqliteDumpDir
+          ++ lib.optional (postgresDumps != [ ]) postgresDumpDir
         );
-        homelab.backupExclude = lib.concatMap (d: [
-          d.db
-          "${d.db}-wal"
-          "${d.db}-shm"
-          "${d.db}-journal"
-        ]) sqliteDumps;
+        homelab.backupExclude =
+          lib.concatMap (d: [
+            d.db
+            "${d.db}-wal"
+            "${d.db}-shm"
+            "${d.db}-journal"
+          ]) sqliteDumps
+          ++ lib.optional (postgresDumps != [ ]) config.services.postgresql.dataDir
+          ++ lib.concatMap (s: s.backupExclude) services;
         homelab.backupPrepareCommand = ''
           install -d -m 0700 ${sqliteDumpDir}
           rm -f ${sqliteDumpDir}/*
@@ -172,7 +194,18 @@
             [ -e "$db" ] || continue
             ${lib.getExe pkgs.sqlite} "$db" ".backup '${d.prefix}$(basename "$db")'"
           done
-        '') sqliteDumps;
+        '') sqliteDumps
+        + lib.optionalString (postgresDumps != [ ]) ''
+          install -d -m 0700 ${postgresDumpDir}
+          rm -f ${postgresDumpDir}/*
+        ''
+        + lib.concatMapStrings (d: ''
+          ${lib.getExe' pkgs.util-linux "runuser"} -u postgres -- \
+            ${lib.getExe' config.services.postgresql.package "pg_dump"} -Fc ${lib.escapeShellArg d.db} \
+            > ${d.file}
+        '') postgresDumps;
+
+        services.postgresql.package = pkgs.postgresql_19;
 
         security.acme = {
           acceptTerms = true;

@@ -225,11 +225,20 @@ self-registration are off.
   3. Give `family` the permissions to use the app: view, add and change on
      documents, tags, correspondents, document types, storage paths and saved
      views. Someone without permissions sees an empty app.
-  4. Workflows → add one with trigger "Document Added" and an action that
-     assigns view and change permissions to the group `family`. New documents
-     are then shared with the family; the owner can still take that off a
-     single document.
-  5. Have each family member sign in again so the group sync adds them.
+  4. Workflows → add one named "Share with family", Sort order `1` (the
+     field is required), trigger "Document Added" with no filters, and an
+     Assignment action that gives edit permissions to the group `family`
+     (edit includes view). New documents are then shared with the family;
+     the owner can still take that off a single document.
+  5. Documents uploaded before the workflow existed stay private: select
+     them in the document list and use Permissions in the bulk-edit bar to
+     give `family` edit.
+  6. Settings → Permissions: set Default Edit Permissions → Groups to
+     `family`. The workflow covers only documents; without this, tags,
+     correspondents, document types and saved views you create stay
+     private to you. The setting is per user, so each family member sets
+     it too.
+  7. Have each family member sign in again so the group sync adds them.
 
 ## Adding a service
 

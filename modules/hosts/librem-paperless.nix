@@ -30,9 +30,12 @@ in
     {
       imports = [ paperless ];
       sops.secrets.paperless-oidc-secret = { };
-      sops.templates."paperless.env".content = ''
-        PAPERLESS_SOCIALACCOUNT_PROVIDERS='${builtins.toJSON providers}'
-      '';
+      sops.templates."paperless.env" = {
+        owner = config.services.paperless.user;
+        content = ''
+          PAPERLESS_SOCIALACCOUNT_PROVIDERS='${builtins.toJSON providers}'
+        '';
+      };
       services.paperless.environmentFile = config.sops.templates."paperless.env".path;
     };
 }

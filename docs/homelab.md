@@ -202,6 +202,45 @@ self-registration are off.
   default admin (`changeme@example.com` / `MyPassword`) in a new database, and
   `ALLOW_PASSWORD_LOGIN=false` only hides the password form, so Caddy refuses
   `/api/auth/token`, the one route that accepts passwords.
+- **Paperless-ngx** (`https://paperless.dlpeterson.com`, `modules/paperless.nix`):
+  scanned documents, OCR'd and searchable. Callback
+  `/accounts/oidc/pocket-id/login/callback/`. Its secret reaches the service
+  inside `PAPERLESS_SOCIALACCOUNT_PROVIDERS`, written by the `paperless.env`
+  sops template. Everyone allowed by Pocket ID gets an account on first
+  sign-in. Groups from Pocket ID are copied to the Paperless groups of the
+  same name at every sign-in, and `admins` makes someone a Paperless
+  superuser (losing it in Pocket ID takes it away at the next sign-in). No one
+  has a local password; if Pocket ID is ever unusable, run
+  `paperless-manage createsuperuser` on librem. Caddy refuses Django's
+  `/admin/`, which the login settings don't cover. Data lives in PostgreSQL
+  (database `paperless`) and `/var/lib/paperless` (`media/` holds the
+  originals, archived PDF/A copies and thumbnails). OCR reads English; add
+  languages to `PAPERLESS_OCR_LANGUAGE` (e.g. `eng+deu`), since every
+  Tesseract language is already installed.
+
+  **After the first deploy** (needed once; it's stored in the database):
+  1. Sign in first, so you become the superuser.
+  2. Settings → Users & Groups: create the groups `family` and `admins`.
+     Paperless only adds people to groups that already exist.
+  3. Give `family` the permissions to use the app: view, add and change on
+     documents, tags, correspondents, document types, storage paths, saved
+     views, notes and UI settings. Someone without permissions sees an empty
+     app. UI settings is easy to miss: without it the web app can't load its
+     own settings and hides every document, even shared ones.
+  4. Workflows → add one named "Share with family", Sort order `1` (the
+     field is required), trigger "Document Added" with no filters, and an
+     Assignment action that gives edit permissions to the group `family`
+     (edit includes view). New documents are then shared with the family;
+     the owner can still take that off a single document.
+  5. Documents uploaded before the workflow existed stay private: select
+     them in the document list and use Permissions in the bulk-edit bar to
+     give `family` edit.
+  6. Settings → Permissions: set Default Edit Permissions → Groups to
+     `family`. The workflow covers only documents; without this, tags,
+     correspondents, document types and saved views you create stay
+     private to you. The setting is per user, so each family member sets
+     it too.
+  7. Have each family member sign in again so the group sync adds them.
 
 ## Adding a service
 
@@ -218,8 +257,10 @@ self-registration are off.
    };
    ```
 
-   List every SQLite database in `sqliteDatabases`, so it is backed up from a
-   consistent copy (see Backups). Add `public = true` only if people outside
+   List every SQLite database in `sqliteDatabases` and every PostgreSQL
+   database in `postgresDatabases`, so it is backed up from a consistent copy
+   (see Backups). `backupExclude` leaves out paths under `backupPaths` that
+   can be rebuilt, such as a search index. Add `public = true` only if people outside
    the LAN and tailnet must reach it without the tailnet, and add its public
    DNS record.
 
@@ -267,6 +308,11 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
   every listed database with `sqlite3 .backup` into `/var/backup/sqlite/`
   (named `<service>-<file>`), and restic skips the live files. Entries may be
   shell globs (Actual's per-budget `group-*.sqlite`).
+- **PostgreSQL.** The server is pinned to `postgresql_19` in the framework,
+  so a nixpkgs default change can't start a major upgrade unnoticed. Before
+  each run every listed database is dumped with `pg_dump -Fc` into
+  `/var/backup/postgres/<service>-<db>.dump`, and restic skips the live data
+  directory.
 - **Restoring a service.** Restore its whole data directory, not just the
   databases: apps keep state next to them (Actual's `.migrate` records which
   schema migrations have run, and without it Actual refuses to start).
@@ -283,6 +329,39 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
   `<file>` in the restored directory, give everything the directory's owner
   (`chown -R --reference=<dir> <dir>`, or the app can't write its database),
   start the service and delete `/root/r`.
+
+  For Paperless, restore `/var/lib/paperless` the same way, then reload the
+  database from its dump:
+
+  ```
+  systemctl stop paperless-web paperless-consumer paperless-task-queue \
+    paperless-scheduler
+  restic-storagebox restore latest --target /root/r \
+    --include /var/lib/paperless --include /var/backup/postgres
+  rm -rf /var/lib/paperless
+  cp -a /root/r/var/lib/paperless /var/lib/paperless
+  runuser -u postgres -- pg_restore --clean --if-exists -d paperless \
+    /root/r/var/backup/postgres/paperless-paperless.dump
+  systemctl start paperless-scheduler
+  paperless-manage document_index reindex
+  paperless-manage document_sanity_checker
+  ```
+
+  The search index isn't backed up; the reindex rebuilds it. The sanity
+  checker compares every document's checksum with its file.
+
+  To test a backup without touching the live service, restore into
+  `/root/r` as above and load the dump into a scratch database:
+
+  ```
+  runuser -u postgres -- createdb paperless_drill
+  runuser -u postgres -- pg_restore -d paperless_drill \
+    /root/r/var/backup/postgres/paperless-paperless.dump
+  ```
+
+  Compare `select count(*) from documents_document` in both databases, check
+  one original under `media/documents/originals` with `sha256sum`, then
+  `dropdb paperless_drill` and delete `/root/r`.
 
 - **Retention.** 7 daily, 5 weekly and 12 monthly snapshots. Each run also
   checks the repository and reads 5% of the stored data back.

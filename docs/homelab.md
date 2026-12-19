@@ -223,8 +223,10 @@ self-registration are off.
   2. Settings → Users & Groups: create the groups `family` and `admins`.
      Paperless only adds people to groups that already exist.
   3. Give `family` the permissions to use the app: view, add and change on
-     documents, tags, correspondents, document types, storage paths and saved
-     views. Someone without permissions sees an empty app.
+     documents, tags, correspondents, document types, storage paths, saved
+     views, notes and UI settings. Someone without permissions sees an empty
+     app. UI settings is easy to miss: without it the web app can't load its
+     own settings and hides every document, even shared ones.
   4. Workflows → add one named "Share with family", Sort order `1` (the
      field is required), trigger "Document Added" with no filters, and an
      Assignment action that gives edit permissions to the group `family`

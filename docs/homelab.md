@@ -245,6 +245,51 @@ self-registration are off.
      it too.
   7. Have each family member sign in again so the group sync adds them.
 
+- **Immich** (`https://photos.dlpeterson.com`, `modules/immich.nix`): photos
+  and videos, one library per person. All its settings are in Nix
+  (`services.immich.settings`), so the admin settings page is read-only.
+  Pocket ID client callbacks: `/auth/login`, `/user-settings` and
+  `app.immich:///oauth-callback` (the phone app). Pocket ID signs ID tokens
+  with ES384, which Immich has to be told (`signingAlgorithm`). Everyone
+  allowed by Pocket ID gets an account on first sign-in. Admin rights come
+  from the `immich_role` claim: the `admins` group in Pocket ID carries the
+  custom claim `immich_role = admin`, re-read at every sign-in. Password login
+  is off. Originals are stored by date (`library/<user>/<year>/<date>/`), so
+  they can be browsed without Immich. Videos are transcoded on the Intel GPU
+  through VA-API; faces and smart search run on the CPU, with models cached in
+  `/var/cache/immich`. Data lives in PostgreSQL (database `immich`) and
+  `/var/lib/immich`; thumbnails and transcoded videos aren't backed up, since
+  Immich regenerates them.
+
+  **After the first deploy** (once): Immich only accepts sign-ins after an
+  admin exists, and its setup page creates that admin with a password. Create
+  it from librem with the email address of your Pocket ID account and a
+  password nobody keeps; your first Pocket ID sign-in then links to it by
+  email, and password login stays off:
+
+  ```
+  read -r email
+  curl -sf http://127.0.0.1:2283/api/auth/admin-sign-up \
+    -H 'Content-Type: application/json' \
+    -d "{\"email\": \"$email\", \"name\": \"Admin\",
+      \"password\": \"$(tr -dc A-Za-z0-9 </dev/urandom | head -c 40)\"}"
+  ```
+
+  **Importing Google Photos:** request a Google Takeout of Google Photos only,
+  create an API key in Immich (Account settings → API keys), then on the
+  machine holding the archives:
+
+  ```
+  read -rs IMMICH_KEY
+  nix run nixpkgs#immich-go -- upload from-google-photos \
+    --server https://photos.dlpeterson.com --api-key "$IMMICH_KEY" \
+    --dry-run ~/Downloads/takeout-*.zip
+  ```
+
+  Then run it again without `--dry-run`, and delete the API key afterwards.
+  immich-go reads the JSON files next to each photo for dates, places and
+  albums.
+
 ## Adding a service
 
 1. Write a module for the app, usually the nixpkgs service bound to
@@ -365,6 +410,14 @@ random delay). It backs up `homelab.allBackupPaths` to the Hetzner Storage Box
   Compare `select count(*) from documents_document` in both databases, check
   one original under `media/documents/originals` with `sha256sum`, then
   `dropdb paperless_drill` and delete `/root/r`.
+
+  Immich works the same way: stop `immich-server`, restore `/var/lib/immich`
+  and `/var/backup/postgres/photos-immich.dump`, reload the dump with
+  `pg_restore --clean --if-exists -d immich`, start it again, then run the
+  "Generate thumbnails" and "Transcode videos" jobs for missing assets
+  (Administration → Jobs). For a drill, load the dump into `immich_drill`,
+  compare `select count(*) from asset`, and compare `sha256sum` of a few
+  restored originals under `library/` with the live files.
 
 - **Retention.** 7 daily, 5 weekly and 12 monthly snapshots. Each run also
   checks the repository and reads 5% of the stored data back.

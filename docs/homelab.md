@@ -224,9 +224,11 @@ self-registration are off.
      Paperless only adds people to groups that already exist.
   3. Give `family` the permissions to use the app: view, add and change on
      documents, tags, correspondents, document types, storage paths, saved
-     views, notes and UI settings. Someone without permissions sees an empty
-     app. UI settings is easy to miss: without it the web app can't load its
-     own settings and hides every document, even shared ones.
+     views, notes and UI settings, plus view on users and groups. Someone
+     without permissions sees an empty app. UI settings is easy to miss:
+     without it the web app can't load its own settings and hides every
+     document, even shared ones. View on users and groups fills the user
+     and group pickers in step 6 and in a document's permissions dialog.
   4. Workflows → add one named "Share with family", Sort order `1` (the
      field is required), trigger "Document Added" with no filters, and an
      Assignment action that gives edit permissions to the group `family`
@@ -235,7 +237,8 @@ self-registration are off.
   5. Documents uploaded before the workflow existed stay private: select
      them in the document list and use Permissions in the bulk-edit bar to
      give `family` edit.
-  6. Settings → Permissions: set Default Edit Permissions → Groups to
+  6. Settings → Permissions (your own settings, not Users & Groups): set
+     Default Edit Permissions → Groups to
      `family`. The workflow covers only documents; without this, tags,
      correspondents, document types and saved views you create stay
      private to you. The setting is per user, so each family member sets

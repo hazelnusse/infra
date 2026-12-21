@@ -7,11 +7,25 @@ let
     homebox
     actual
     mealie
+    paperless
     ;
 in
 {
   perSystem =
     { lib, pkgs, ... }:
+    let
+      testPdf =
+        pkgs.runCommand "paperless-test.pdf"
+          {
+            nativeBuildInputs = [
+              pkgs.enscript
+              pkgs.ghostscript
+            ];
+          }
+          ''
+            echo "homelab paperless quokka" | enscript -B -o - | ps2pdf - $out
+          '';
+    in
     {
       checks = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
         homelab = pkgs.testers.runNixOSTest {
@@ -24,10 +38,16 @@ in
               homebox
               actual
               mealie
+              paperless
             ];
+            virtualisation.memorySize = 3072;
             services.homebox.settings.HBOX_OIDC_ENABLED = lib.mkForce "false";
             services.actual.settings.openId.discoveryURL = lib.mkForce "";
             services.mealie.settings.OIDC_AUTH_ENABLED = lib.mkForce false;
+            services.paperless = {
+              passwordFile = pkgs.writeText "paperless-admin" "test-only-password";
+              settings.PAPERLESS_APPS = lib.mkForce "";
+            };
             homelab = {
               domain = "example.test";
               lanAddress = "192.168.1.2";
@@ -69,7 +89,7 @@ in
             in
             ''
               server.wait_for_unit("caddy.service")
-              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006), ("mealie", 9000)]:
+              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006), ("mealie", 9000), ("paperless-web", 28981)]:
                   server.wait_for_unit(f"{unit}.service")
                   server.wait_for_open_port(port)
               server.wait_for_open_port(443)
@@ -96,6 +116,8 @@ in
                   assert "https://mealie.example.test" in index, index
                   about = get(server, "mealie.example.test", "/api/app/about")
                   assert '"production":true' in about, about
+                  assert "https://paperless.example.test" in index, index
+                  get(server, "paperless.example.test", "/accounts/login/")
 
               with subtest("Caddy speaks only TLS 1.3, with the hybrid group first"):
                   url = "--resolve id.example.test:443:127.0.0.1 https://id.example.test/"
@@ -113,6 +135,25 @@ in
                       " https://mealie.example.test/api/auth/token"
                   )
                   assert code == "403", code
+
+              with subtest("Paperless blocks Django admin and consumes an upload"):
+                  for path in ["/admin", "/admin/login/"]:
+                      code = server.succeed(
+                          "curl -sk -o /dev/null -w '%{http_code}'"
+                          " --resolve paperless.example.test:443:127.0.0.1"
+                          f" https://paperless.example.test{path}"
+                      )
+                      assert code == "403", f"{path}: {code}"
+                  api = (
+                      "curl -sfk -u admin:test-only-password"
+                      " --resolve paperless.example.test:443:127.0.0.1"
+                      " https://paperless.example.test/api"
+                  )
+                  server.wait_until_succeeds(f"{api}/documents/", timeout=300)
+                  server.succeed(f"{api}/documents/post_document/ -F document=@${testPdf}")
+                  server.wait_until_succeeds(
+                      f"{api}/documents/?query=quokka | grep -q '\"count\":1'", timeout=600
+                  )
 
               with subtest("outside clients reach only public services"):
                   outside.wait_until_succeeds("ping -c1 ${serverIP}")
@@ -144,6 +185,12 @@ in
                           f"sqlite3 /var/backup/sqlite/{db} 'PRAGMA integrity_check'"
                       )
                       assert result.strip() == "ok", f"{db}: {result}"
+
+              with subtest("PostgreSQL databases are dumped"):
+                  listing = server.succeed(
+                      "pg_restore --list /var/backup/postgres/paperless-paperless.dump"
+                  )
+                  assert "TABLE DATA public documents_document" in listing, listing
             '';
         };
       };

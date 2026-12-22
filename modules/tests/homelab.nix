@@ -8,6 +8,7 @@ let
     actual
     mealie
     paperless
+    immich
     ;
 in
 {
@@ -25,6 +26,9 @@ in
           ''
             echo "homelab paperless quokka" | enscript -B -o - | ps2pdf - $out
           '';
+      testJpeg = pkgs.runCommand "immich-test.jpg" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+        magick -size 16x16 xc:red $out
+      '';
     in
     {
       checks = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
@@ -39,14 +43,20 @@ in
               actual
               mealie
               paperless
+              immich
             ];
-            virtualisation.memorySize = 3072;
+            virtualisation.memorySize = 4096;
             services.homebox.settings.HBOX_OIDC_ENABLED = lib.mkForce "false";
             services.actual.settings.openId.discoveryURL = lib.mkForce "";
             services.mealie.settings.OIDC_AUTH_ENABLED = lib.mkForce false;
             services.paperless = {
               passwordFile = pkgs.writeText "paperless-admin" "test-only-password";
               settings.PAPERLESS_APPS = lib.mkForce "";
+            };
+            services.immich = {
+              machine-learning.enable = false;
+              settings.passwordLogin.enabled = lib.mkForce true;
+              settings.oauth.enabled = lib.mkForce false;
             };
             homelab = {
               domain = "example.test";
@@ -76,6 +86,7 @@ in
             };
             environment.systemPackages = [
               pkgs.curl
+              pkgs.jq
               pkgs.sqlite
             ];
           };
@@ -89,7 +100,7 @@ in
             in
             ''
               server.wait_for_unit("caddy.service")
-              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006), ("mealie", 9000), ("paperless-web", 28981)]:
+              for unit, port in [("stub", 8080), ("pocket-id", 1411), ("headscale", 8085), ("homebox", 7745), ("actual", 5006), ("mealie", 9000), ("paperless-web", 28981), ("immich-server", 2283)]:
                   server.wait_for_unit(f"{unit}.service")
                   server.wait_for_open_port(port)
               server.wait_for_open_port(443)
@@ -118,6 +129,9 @@ in
                   assert '"production":true' in about, about
                   assert "https://paperless.example.test" in index, index
                   get(server, "paperless.example.test", "/accounts/login/")
+                  assert "https://photos.example.test" in index, index
+                  ping = get(server, "photos.example.test", "/api/server/ping")
+                  assert "pong" in ping, ping
 
               with subtest("Caddy speaks only TLS 1.3, with the hybrid group first"):
                   url = "--resolve id.example.test:443:127.0.0.1 https://id.example.test/"
@@ -153,6 +167,24 @@ in
                   server.succeed(f"{api}/documents/post_document/ -F document=@${testPdf}")
                   server.wait_until_succeeds(
                       f"{api}/documents/?query=quokka | grep -q '\"count\":1'", timeout=600
+                  )
+
+              with subtest("Immich takes an upload"):
+                  api = "curl -sfk --resolve photos.example.test:443:127.0.0.1 https://photos.example.test/api"
+                  json = "-H 'Content-Type: application/json'"
+                  creds = '"email": "admin@example.test", "password": "test-only-password"'
+                  server.succeed(
+                      f"{api}/auth/admin-sign-up {json}"
+                      f""" -d '{{{creds}, "name": "Admin"}}'"""
+                  )
+                  token = server.succeed(
+                      f"{api}/auth/login {json} -d '{{{creds}}}' | jq -r .accessToken"
+                  ).strip()
+                  server.succeed(
+                      f"{api}/assets -H 'Authorization: Bearer {token}'"
+                      " -F assetData=@${testJpeg}"
+                      " -F fileCreatedAt=2026-01-01T00:00:00Z"
+                      " -F fileModifiedAt=2026-01-01T00:00:00Z"
                   )
 
               with subtest("outside clients reach only public services"):
@@ -191,6 +223,10 @@ in
                       "pg_restore --list /var/backup/postgres/paperless-paperless.dump"
                   )
                   assert "TABLE DATA public documents_document" in listing, listing
+                  listing = server.succeed(
+                      "pg_restore --list /var/backup/postgres/photos-immich.dump"
+                  )
+                  assert "TABLE DATA public asset " in listing, listing
             '';
         };
       };

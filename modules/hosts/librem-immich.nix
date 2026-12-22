@@ -4,7 +4,7 @@ let
 in
 {
   configurations.nixos.librem.module =
-    { config, pkgs, ... }:
+    { config, ... }:
     {
       imports = [ immich ];
       sops.secrets.immich-oidc-secret = { };
@@ -22,10 +22,7 @@ in
         accelerationDevices = [ "/dev/dri/renderD128" ];
         environment.LIBVA_DRIVER_NAME = "iHD";
       };
-      hardware.graphics = {
-        enable = true;
-        extraPackages = [ pkgs.intel-media-driver ];
-      };
+      hardware.graphics.enable = true;
       users.users.immich.extraGroups = [
         "render"
         "video"

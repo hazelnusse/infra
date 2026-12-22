@@ -21,6 +21,12 @@
       system.stateVersion = "26.11";
 
       hardware.facter.reportPath = ./librem-facter.json;
+
+      hardware.intelgpu = {
+        computeRuntime = "legacy";
+        vaapiDriver = "intel-media-driver";
+      };
+      boot.kernelParams = [ "i915.enable_guc=2" ];
     };
     system = "x86_64-linux";
   };

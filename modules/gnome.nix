@@ -11,6 +11,9 @@
     programs.dconf.profiles.user.databases = [
       {
         settings = {
+          "org/gnome/shell" = {
+            always-show-log-out = true;
+          };
           "org/gnome/desktop/default-applications/terminal" = {
             exec = "alacritty";
           };

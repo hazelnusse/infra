@@ -51,7 +51,7 @@
         flags."-F" = config.constructFiles.sshconfig.path;
         wrapperVariants.scp = { };
         hosts = {
-          pi4.hostname = "192.168.50.234";
+          pi4.hostname = "pi4.tail.dlpeterson.com";
           pi4.user = "root";
           p14s-personal-wired.hostname = "192.168.50.13";
           p14s-personal-wired.user = "luke";
@@ -59,7 +59,7 @@
           p14s-personal-wifi.user = "luke";
           nuc.hostname = "192.168.50.61";
           nuc.user = "luke";
-          librem.hostname = "192.168.50.42";
+          librem.hostname = "librem.tail.dlpeterson.com";
           librem.user = "root";
         };
       };

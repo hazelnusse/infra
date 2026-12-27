@@ -62,12 +62,19 @@
 
         boot.resumeDevice = "/dev/mapper/luks-250d5aab-75f6-4fa7-8621-e835482322ea";
 
-        # Physical offset of /swapfile's first block, from
-        # `filefrag -v /swapfile` -- required by the kernel to locate
-        # the hibernation image at boot, before any filesystem is
-        # mounted. Must be recomputed if the swapfile is ever deleted
-        # and recreated.
-        boot.kernelParams = [ "resume_offset=166262784" ];
+        boot.kernelParams = [
+          # Physical offset of /swapfile's first block, from
+          # `filefrag -v /swapfile` -- required by the kernel to locate
+          # the hibernation image at boot, before any filesystem is
+          # mounted. Must be recomputed if the swapfile is ever deleted
+          # and recreated.
+          "resume_offset=166262784"
+          "quiet"
+          "udev.log_level=3"
+          "systemd.show_status=auto"
+        ];
+
+        boot.consoleLogLevel = 3;
 
         # The sp5100_tco watchdog register block is present in this
         # laptop's AMD FCH silicon (so the driver binds to it), but that

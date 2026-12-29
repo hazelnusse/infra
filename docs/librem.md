@@ -173,3 +173,32 @@ in Garmin. A run with `--fromdate` neither reads nor updates `last_sync`.
 
 Garmin rejects logins that happen too often (SSO 401/403). Don't trigger the
 service in a tight loop.
+
+## Renovate
+
+`renovate.timer` runs Renovate once a day, with up to 1 hour of random delay,
+on `hazelnusse/cc_kitt` only (`modules/renovate.nix`). It acts as the GitHub
+App `hazelnusse-renovate`, which is installed on cc_kitt alone. Each run mints a
+one-hour installation token from the App's private key, the sops secret
+`renovate-github-app-key`, so no long-lived token is stored.
+
+Renovate regenerates cc_kitt's `MODULE.bazel.lock` and `tools/preset.bazelrc`
+in its own pull requests. That runs cc_kitt's Bazel, which needs Nix and
+nix-ld on this host. `allowedCommands` permits only the preset update; add an
+entry there only together with the cc_kitt change that needs it.
+
+Regenerating them runs a new release's code before anyone has reviewed it, so
+the service can't reach loopback, the LAN or the tailnet, only the internet.
+Bazel therefore runs in `--batch` mode, with no server to talk to over
+loopback, set by the `/etc/bazel.bazelrc` the service sees.
+
+To run it now and follow the log:
+
+```
+ssh root@192.168.50.42 systemctl start --no-block renovate
+ssh root@192.168.50.42 journalctl -fu renovate
+```
+
+If the key leaks or is lost, generate a new one on the App's settings page,
+replace `renovate-github-app-key` with `sops secrets/librem.yaml`, deploy, and
+delete the old key on GitHub.

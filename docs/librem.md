@@ -190,7 +190,9 @@ entry there only together with the cc_kitt change that needs it.
 Regenerating them runs a new release's code before anyone has reviewed it, so
 the service can't reach loopback, the LAN or the tailnet, only the internet.
 Bazel therefore runs in `--batch` mode, with no server to talk to over
-loopback, set by the `/etc/bazel.bazelrc` the service sees.
+loopback, set by the `/etc/bazel.bazelrc` the service sees. The service also
+sees its own `/etc/resolv.conf`, with public resolvers, since Nix queries DNS
+itself and the LAN's DNS server is out of reach.
 
 To run it now and follow the log:
 

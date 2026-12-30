@@ -27,6 +27,11 @@ in
       bazelrc = pkgs.writeText "bazel.bazelrc" ''
         startup --batch
       '';
+      resolvConf = pkgs.writeText "resolv.conf" ''
+        nameserver 9.9.9.9
+        nameserver 1.1.1.1
+        options edns0
+      '';
     in
     {
       # cc_kitt's tools/bazel runs the Bazel release bazelisk downloads.
@@ -72,7 +77,6 @@ in
       # Renovate runs new upstream code when it regenerates cc_kitt's
       # lockfile and preset, before anyone has reviewed the update. Keep it
       # off loopback, the LAN and the tailnet: it reaches only the internet.
-      # DNS still works, through nscd's socket.
       systemd.services.renovate.serviceConfig = {
         IPAddressDeny = [
           "localhost"
@@ -84,9 +88,15 @@ in
           "100.64.0.0/10"
           "fc00::/7"
         ];
-        # Bazel's client talks to its server over loopback; run it
-        # without a server instead.
-        BindReadOnlyPaths = [ "${bazelrc}:/etc/bazel.bazelrc" ];
+        BindReadOnlyPaths = [
+          # Bazel's client talks to its server over loopback; run it
+          # without a server instead.
+          "${bazelrc}:/etc/bazel.bazelrc"
+          # Nix resolves names itself from resolv.conf, and the LAN's DNS
+          # server is out of reach. Most tools resolve through nscd's
+          # socket instead, which still works.
+          "${resolvConf}:/etc/resolv.conf"
+        ];
         # Bazel and its downloads run from the state directory, which
         # systemd mounts noexec for a dynamic user.
         ExecPaths = [ "/var/lib/renovate" ];

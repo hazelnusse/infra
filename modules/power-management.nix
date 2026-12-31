@@ -45,6 +45,8 @@
 
       systemd.sleep.settings.Sleep.HibernateDelaySec = "30min";
 
+      systemd.tmpfiles.rules = [ "w /sys/power/pm_async - - - - 0" ];
+
       services.tlp = {
         enable = true;
         settings = {

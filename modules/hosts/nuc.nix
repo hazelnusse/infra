@@ -11,6 +11,8 @@
 
       networking.hostName = "nuc";
 
+      time.timeZone = "America/Los_Angeles";
+
       system.stateVersion = "26.05";
 
       hardware.facter.reportPath = ./nuc-facter.json;
